@@ -52,4 +52,11 @@ if os.getenv("VERCEL"):
     STORAGE_DIR = Path(tempfile.gettempdir()) / "alert-helper"
 
 # --- Secrets (read from .env, never printed) -------------------------------------
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+# The OpenAI key lives in Supabase. OPENAI_API_KEY here is only a fallback for running
+# on your own computer without Supabase.
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "").strip()
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+
+USE_SUPABASE = bool(SUPABASE_URL and SUPABASE_SECRET_KEY)
+AI_READY = USE_SUPABASE or bool(OPENAI_API_KEY)

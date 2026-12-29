@@ -57,8 +57,8 @@ def main():
     parser.add_argument("--fresh", action="store_true")
     args = parser.parse_args()
 
-    if not config.OPENAI_API_KEY:
-        sys.exit("No OPENAI_API_KEY found. Add it to your .env file first.")
+    if not config.AI_READY:
+        sys.exit("No AI connection found. Fill in the .env file first (see the README).")
     if args.fresh:
         collector.memory.clear()
         analyst.memory.clear()

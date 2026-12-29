@@ -12,7 +12,15 @@ Needs Python 3.11 or newer.
     python3 -m venv .venv
     source .venv/bin/activate        # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
-    cp .env.example .env             # then put your own keys in .env
+    cp .env.example .env             # then fill in the two Supabase settings
+
+### Where the keys live
+
+- **OpenAI key:** only in Supabase, as an Edge Function secret called `OPENAI_API_KEY`.
+  The function in `supabase/functions/openai` makes the calls and enforces a daily limit
+  (1,000 AI calls, or set `DAILY_CALL_LIMIT` as another secret).
+- **`SUPABASE_URL` and `SUPABASE_SECRET_KEY`:** in Vercel's environment variables for the live
+  site, and in `.env` on your computer. The secret key must never be used in a web page.
 
 ## Check the setup
 

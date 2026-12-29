@@ -55,8 +55,8 @@ def triage(raw: RawAlert):
         check_size(raw)
     except UploadError as error:
         raise HTTPException(400, str(error)) from error
-    if not config.OPENAI_API_KEY:
-        raise HTTPException(503, "No OpenAI key is set up. See the README for the setup.")
+    if not config.AI_READY:
+        raise HTTPException(503, "The AI connection is not set up yet. See the README.")
     return StreamingResponse(run_agents(raw), media_type="application/x-ndjson")
 
 

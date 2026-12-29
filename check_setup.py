@@ -12,12 +12,10 @@ from collections import Counter
 
 from alert_helper import config
 
-NEEDED_FROM_STEP = {
-    "OPENAI_API_KEY": "step 2",
-    "SUPABASE_URL": "step 5",
-    "SUPABASE_SERVICE_ROLE_KEY": "step 5",
-    "RESEND_API_KEY": "step 5",
-    "ALERT_EMAIL_TO": "step 5",
+SETTINGS_IN_ENV = {
+    "SUPABASE_URL": "needed",
+    "SUPABASE_SECRET_KEY": "needed",
+    "OPENAI_API_KEY": "only without Supabase",
     "LANGSMITH_API_KEY": "optional",
 }
 
@@ -51,25 +49,23 @@ def print_counts(title, values):
 def check_openai():
     """Ask OpenAI whether the key works and both models exist. Uses no tokens."""
     print("\nOpenAI check")
-    if not config.OPENAI_API_KEY:
-        print("  No OPENAI_API_KEY in .env yet.")
+    if not config.AI_READY:
+        print("  No AI connection in .env yet.")
         return False
-    from openai import AuthenticationError, NotFoundError, OpenAI, OpenAIError
+    from openai import NotFoundError, OpenAIError
 
-    client = OpenAI(api_key=config.OPENAI_API_KEY)
+    from alert_helper.llm import check_model, explain_setup_error
+
     all_ok = True
     for model in (config.AGENT_MODEL, config.JUDGE_MODEL):
         try:
-            client.models.retrieve(model)
+            check_model(model)
             print(f"  {model:<20} OK")
             continue
-        except AuthenticationError:
-            print("  The key was rejected. Check OPENAI_API_KEY in .env.")
-            return False
         except NotFoundError:
             print(f"  {model:<20} not available to your key. Change it in alert_helper/config.py")
         except OpenAIError as error:
-            print(f"  {model:<20} could not check ({type(error).__name__})")
+            print(f"  {model:<20} {explain_setup_error(error) or type(error).__name__}")
         all_ok = False
     return all_ok
 
@@ -94,7 +90,7 @@ def main():
     print(f"  Confidence threshold  {config.CONFIDENCE_THRESHOLD}")
 
     print("\nSecrets in .env (values are never shown)")
-    for name, needed in NEEDED_FROM_STEP.items():
+    for name, needed in SETTINGS_IN_ENV.items():
         print(f"  {name:<28}{'set' if os.getenv(name) else 'missing':<9}{needed}")
 
     problems = find_data_problems(alerts, labels, policy_rules)
