@@ -43,14 +43,16 @@ def decide_action(analysis: AnalystOutput, safety: SafetyReport, trust: int):
     if action == "prepare_fix":
         return action, human, "Fix suggested. It is not applied until approved."
     if action == "escalate":
-        reason = "The analyst was unsure." if analysis.unsure else "The analyst recommended it."
+        reason = f"Policy rule {analysis.policy_rule} calls for a human."
+        if analysis.unsure:
+            reason = "The analyst was unsure."
         return action, human, reason
 
     # Only suppress and ignore are left.
     if analysis.severity not in ("low", "harmless"):
         return "escalate", human, f"Severity is too high to {action} without a human."
     if trust == 0:
-        return action, human, "The trust dial is at 0, so a human confirms every action."
+        return action, human, "The trust level is 0, so a human confirms every action."
     needed = config.AUTO_HANDLE_CONFIDENCE if trust == 1 else config.CONFIDENCE_THRESHOLD
     if analysis.confidence < needed:
         return "escalate", human, f"Confidence is too low to {action} without a human."

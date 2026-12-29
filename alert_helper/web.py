@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from openai import OpenAIError
 from pydantic import BaseModel, Field
 
@@ -22,7 +23,8 @@ from alert_helper.schemas import RawAlert
 STATIC = Path(__file__).parent / "static"
 PRIVATE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
-app = FastAPI(title="alert-helper", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="CPX Alert Triage", docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/assets", StaticFiles(directory=STATIC))
 
 
 class TriageRequest(BaseModel):
@@ -54,7 +56,7 @@ class HumanDecision(BaseModel):
 
 
 HUMAN_DECISIONS = {
-    "approve_fix": "Human approved the suggested fix (simulated, nothing was changed)",
+    "approve_fix": "Human approved the suggested fix (recorded only, no system was changed)",
     "false_alarm": "Human marked this as a false alarm",
     "escalate_further": "Human escalated this further",
 }
@@ -99,23 +101,26 @@ def review_decision(token: str, choice: HumanDecision):
     return {"event": event}
 
 
-@app.get("/sample.csv")
-def sample():
-    return FileResponse(config.SAMPLE_CSV, media_type="text/csv", filename="sample_alerts.csv")
+@app.get("/template.csv")
+def template():
+    return FileResponse(config.SAMPLE_CSV, media_type="text/csv", filename="cpx_alert_template.csv")
 
 
 @app.get("/api/info")
 def info():
-    """What the page needs to explain the judge: policy, settings and the latest evaluation."""
+    """What the page needs to explain the rules: policy, settings and the latest evaluation."""
     evaluation = None
     if config.EVALUATION_FILE.exists():
         evaluation = json.loads(config.EVALUATION_FILE.read_text(encoding="utf-8"))
+        for name in ("agent_model", "judge_model"):
+            evaluation.pop(name, None)  # not something visitors need to see
     return {
-        "policy": policy.text(),
+        "rules": policy.rules_for_display(),
+        "policy_guide": policy.guide(),
         "trust": config.AUTONOMY_LEVEL,
         "parallel": config.PARALLEL_ALERTS,
-        "agent_model": config.AGENT_MODEL,
-        "judge_model": config.JUDGE_MODEL,
+        "analyst_threshold": config.CONFIDENCE_THRESHOLD,
+        "auto_threshold": config.AUTO_HANDLE_CONFIDENCE,
         "judge_threshold": config.JUDGE_CONFIDENCE_THRESHOLD,
         "evaluation": evaluation,
     }

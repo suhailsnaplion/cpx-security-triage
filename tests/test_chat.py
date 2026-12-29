@@ -55,6 +55,6 @@ def test_limits_and_bad_links(page, fake_ai, monkeypatch):  # noqa: F811
 def test_buttons_are_recorded_and_nothing_else_is_accepted(page):
     site = TestClient(app)
     assert site.post(f"{page}/decision", json={"decision": "approve_fix"}).status_code == 200
-    assert "simulated" in site.get(page).json()["events"][-1]["event"]
+    assert "no system was changed" in site.get(page).json()["events"][-1]["event"]
     assert site.post(f"{page}/decision", json={"decision": "delete_server"}).status_code == 422
     assert site.post(f"{page}x/decision", json={"decision": "approve_fix"}).status_code == 403

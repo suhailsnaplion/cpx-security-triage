@@ -4,185 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Review alert</title>
-<style>
-  body { margin:0; background:#f5f7f9; color:#1c2733; font:16px/1.5 system-ui,sans-serif; }
-  main { max-width:1180px; margin:0 auto; padding:32px 20px 80px; }
-  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:18px; margin:0 0 8px; }
-  section { background:#fff; border:1px solid #dce2e8; border-radius:8px; padding:20px; margin-top:16px; }
-  dl { margin:0; } dt { font-size:14px; color:#5b6876; margin-top:10px; }
-  dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .columns { display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:20px; align-items:start; }
-  .side { position:sticky; top:16px; }
-  button { font:inherit; padding:8px 14px; border-radius:6px; cursor:pointer; border:1px solid #0b5cad;
-    background:#fff; color:#0b5cad; }
-  button.main { background:#0b5cad; color:#fff; }
-  button:disabled { opacity:.5; cursor:default; }
-  :focus-visible { outline:3px solid #7db4ea; outline-offset:2px; }
-  .buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .small button { font-size:14px; padding:5px 10px; }
-  #messages { max-height:380px; overflow-y:auto; margin:12px 0; }
-  .message { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 12px; }
-  .message.user { background:#eef5fc; border-radius:8px; padding:8px 12px; margin-left:32px; }
-  form { display:flex; gap:8px; } input { font:inherit; flex:1; min-width:0; padding:8px 10px;
-    border:1px solid #9aa7b4; border-radius:6px; }
-  .bad { color:#b3261e; }
-  @media (max-width:960px) { .columns { grid-template-columns:minmax(0,1fr); } .side { position:static; } }
-  ol { margin:0; padding-left:20px; } .muted { color:#5b6876; font-size:14px; }
-</style>
+<title>Review alert | CPX Alert Triage</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff6b1a'/><text x='16' y='20.500' font-family='Arial' font-size='12' font-weight='900' text-anchor='middle' fill='%231c0d02'>CPX</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/cpx.css">
 </head>
 <body>
-<main id="main"><p>Loading…</p></main>
-<script>
-const ACTIONS = { escalate: "Escalate", suppress: "Suppress", ignore: "Ignore", prepare_fix: "Prepare fix" };
-const NAMES = { collector: "Collector", safety: "Safety check", analyst: "Analyst", actor: "Actor", judge: "Judge", finish: "Final decision" };
-const percent = value => `${Math.round(value * 100)}%`;
-const time = value => new Date(value).toLocaleString();
-
-// Text is always added as plain text, so an alert can never inject code.
-function el(tag, text, ...children) {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  node.append(...children);
-  return node;
-}
-function section(title, pairs) {
-  const list = el("dl", "");
-  pairs.filter(([, value]) => value).forEach(([name, value]) => list.append(el("dt", name), el("dd", value)));
-  return el("section", "", el("h2", title), list);
-}
-function describe({ step, output, failure }) {
-  if (!output) return failure;
-  return {
-    collector: () => `read an alert from ${output.source}`,
-    safety: () => output.explanation,
-    analyst: () => `${output.severity}, rule ${output.policy_rule}, recommends ${ACTIONS[output.recommended_action]}`,
-    actor: () => `plans ${ACTIONS[output.action]}`,
-    judge: () => `${output.passed ? "approved" : "not approved"}, ${percent(output.confidence)} confident`,
-    finish: () => `${ACTIONS[output.action]}, ${output.status}`,
-  }[step]();
-}
-
-function addTrail(when, text) {
-  document.getElementById("trail").append(el("li", `${time(when)}  ${text}`));
-}
-
-async function post(path, body) {
-  const response = await fetch(`/api${location.pathname}/${path}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const answer = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof answer.detail === "string" ? answer.detail : "Something went wrong. Please try again.");
-  return answer;
-}
-
-function button(text, onclick, className = "") {
-  return Object.assign(el("button", text), { type: "button", onclick, className });
-}
-
-function decisionBox(review, hasFix) {
-  const status = el("p", "");
-  status.setAttribute("role", "status");
-  const past = review.events.filter(event => event.event.startsWith("Human"));
-  if (past.length) status.textContent = past.at(-1).event;
-  const choose = decision => async () => {
-    try {
-      const { event } = await post("decision", { decision });
-      status.className = "";
-      status.textContent = event;
-      addTrail(Date.now(), event);
-    } catch (error) { status.className = "bad"; status.textContent = error.message; }
-  };
-  const row = el("div", "");
-  row.className = "buttons";
-  if (hasFix) row.append(button("Approve suggested fix", choose("approve_fix"), "main"));
-  row.append(button("Mark as false alarm", choose("false_alarm")), button("Escalate further", choose("escalate_further")));
-  const note = el("p", "Simulated: your choice is recorded, but nothing is changed on any system.");
-  note.className = "muted";
-  return el("section", "", el("h2", "Your decision"), note, row, status);
-}
-
-function chatBox(review) {
-  const messages = Object.assign(el("div", ""), { id: "messages" });
-  messages.setAttribute("aria-live", "polite");
-  const add = (role, text, verdict) => {
-    const message = el("div", text);
-    message.className = `message ${role}`;
-    if (verdict) {
-      const note = el("div", verdict.passed ? `Checked by the judge: passed, ${percent(verdict.confidence)} confident`
-        : "The judge did not approve the first answer, so it was held back");
-      note.className = "muted";
-      message.append(note);
-    }
-    messages.append(message);
-    messages.scrollTop = messages.scrollHeight;
-    return message;
-  };
-  review.messages.forEach(message => add(message.role, message.content));
-
-  const input = Object.assign(el("input", ""), { maxLength: 500, required: true, placeholder: "Ask about this alert", ariaLabel: "Your question" });
-  const send = Object.assign(el("button", "Ask"), { className: "main" });
-  const form = el("form", "", input, send);
-  const suggestions = el("div", "");
-  suggestions.className = "buttons small";
-  const ask = async question => {
-    const controls = [input, send, ...suggestions.children];
-    controls.forEach(control => control.disabled = true);
-    add("user", question);
-    const thinking = add("assistant", "Thinking…");
-    try {
-      const { text, verdict } = await post("chat", { text: question });
-      thinking.remove();
-      add("assistant", text, verdict);
-      addTrail(Date.now(), "Chat question answered");
-      input.value = "";
-    } catch (error) { thinking.className = "message bad"; thinking.textContent = error.message; }
-    controls.forEach(control => control.disabled = false);
-    input.focus({ preventScroll: true });
-  };
-  ["What happened?", "Why this rating?", "How do I investigate it?", "How do I fix it, step by step?"].forEach(question =>
-    suggestions.append(button(question, () => ask(question))));
-  form.onsubmit = event => { event.preventDefault(); if (input.value.trim()) ask(input.value.trim()); };
-  const note = el("p", "Answers only about this alert, and can't change anything. The judge checks a sample of the answers.");
-  note.className = "muted";
-  return el("section", "", el("h2", "Ask questions"), note, suggestions, messages, form);
-}
-
-function draw(review) {
-  const steps = review.decision.steps;
-  const out = Object.fromEntries(steps.map(step => [step.step, step.output]));
-  const { collector: alert, analyst, actor, judge, finish } = out;
-  const trail = Object.assign(el("ol", ""), { id: "trail" });
-  steps.forEach(step => trail.append(el("li", `${time(step.time)}  ${NAMES[step.step]}: ${describe(step)}`)));
-  review.events.forEach(event => trail.append(el("li", `${time(event.created_at)}  ${event.event}`)));
-  const fields = fields => Object.entries(fields).map(([name, value]) =>
-    `${name}: ${typeof value === "object" && value ? JSON.stringify(value) : value ?? "not given"}`).join("\n");
-
-  const details = el("div", "",
-    alert ? section("The alert", [["Asset", alert.asset], ["Source", alert.source], ["Time", alert.time || "not given"],
-      ["Alert text", alert.raw_text], ["Other fields", fields(alert.extracted)]])
-      : section("The alert", [["Source", review.raw.source], ["Fields", fields(review.raw.payload)]]),
-    analyst ? section("Why it was rated this way", [["Facts", analyst.reason_facts], ["Policy", analyst.reason_policy],
-      ["Rule and confidence", `${analyst.policy_rule}, ${percent(analyst.confidence)}`]]) : "",
-    section("What to do", [["Why a human is needed", finish.explanation], ["Planned action", actor?.explanation],
-      ["Next step", actor?.next_step], ["Suggested fix (not applied)", actor?.suggested_fix]]),
-    judge ? section("Judge's check", [["Verdict", `${judge.passed ? "Approved" : "Not approved"}, ${percent(judge.confidence)} confident`],
-      ["Why", judge.summary], ["Policy rule it used", judge.policy_text]]) : "",
-    el("section", "", el("h2", "Audit trail"), trail));
-  const side = el("div", "", decisionBox(review, Boolean(actor?.suggested_fix)), chatBox(review));
-  side.className = "side";
-  const columns = el("div", "", details, side);
-  columns.className = "columns";
-  document.getElementById("main").replaceChildren(
-    el("h1", review.title), el("p", `Severity: ${review.severity}. ${ACTIONS[finish.action]}, ${finish.status}.`), columns);
-}
-
-fetch(`/api${location.pathname}`).then(async response => {
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.detail);
-  draw(body);
-}).catch(error => {
-  document.getElementById("main").replaceChildren(el("h1", "This alert can't be shown"), el("p", error.message));
-});
-</script>
+<div class="app">
+<aside class="sidebar" id="sidebar"></aside>
+<div>
+<header class="topbar" id="topbar"></header>
+<main class="content" id="main"><p>Loading…</p></main>
+</div>
+</div>
+<script src="/assets/common.js"></script>
+<script src="/assets/review.js"></script>
 </body>
 </html>

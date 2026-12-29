@@ -82,16 +82,16 @@ NO_TOKENS = {"model": "", "tokens_in": 0, "tokens_out": 0}
 # These would fail for every alert, so stop and explain instead of carrying on.
 # First the codes our own Supabase function sends, then OpenAI's errors.
 RELAY_ERRORS = {
-    "wrong_supabase_key": "Supabase rejected the key. Check SUPABASE_SECRET_KEY.",
-    "no_openai_key": "No OpenAI key is saved in Supabase yet. Add OPENAI_API_KEY there.",
-    "daily_limit": "This demo has used up its limit for today. Please try again tomorrow.",
+    "wrong_supabase_key": "The platform's backend key was rejected. Check SUPABASE_SECRET_KEY.",
+    "no_openai_key": "The AI service key is missing on the server.",
+    "daily_limit": "The daily processing limit has been reached. Please try again tomorrow.",
 }
 SETUP_ERRORS = {
-    AuthenticationError: "OpenAI rejected the key. Check OPENAI_API_KEY.",
-    PermissionDeniedError: "Your key is not allowed to use this model. See alert_helper/config.py.",
-    NotFoundError: "Your key cannot use this model. Change AGENT_MODEL in alert_helper/config.py.",
-    RateLimitError: "OpenAI says you hit a limit or have no credit. Check billing, then try again.",
-    APIConnectionError: "Could not reach the AI service. Check SUPABASE_URL and the internet connection.",
+    AuthenticationError: "The AI service rejected the platform's key. Please check the server settings.",
+    PermissionDeniedError: "The AI service refused access. Please check the server settings.",
+    NotFoundError: "The AI service is not set up correctly. Please check the server settings.",
+    RateLimitError: "The AI service has reached its usage limit. Please try again later.",
+    APIConnectionError: "Could not reach the AI service. Please try again.",
 }
 
 

@@ -1,5 +1,4 @@
-ACME EXAMPLE COMPANY - SECURITY ALERT POLICY
-(Fictional company, written for this demo.)
+SECURITY ALERT TRIAGE POLICY
 
 HOW TO USE THIS POLICY
 - Severity is one of: high, medium, low, harmless.

@@ -1,9 +1,7 @@
-# alert-helper
+# CPX Alert Triage
 
 Security alert triage with three AI agents and an independent AI judge.
-Live demo: https://cpx-security-triage.vercel.app
-
-All alerts, people, companies and addresses in this project are made up. All actions are simulated.
+Live site: https://cpx-security-triage.vercel.app
 
 ## How it works
 
@@ -44,11 +42,16 @@ Optional: `ALERT_EMAIL_FROM` (needs a domain verified in Resend) and `DAILY_EMAI
 
 Every alert that waits for a human gets its own review page, opened with a signed link. It shows the
 alert, the reasoning, the suggested fix, the judge's check and the audit trail. A human can approve the
-fix, mark a false alarm or escalate further (all simulated).
+fix, mark a false alarm or escalate further. The choice is recorded, and no system is changed.
 
 The chat there answers only about that one alert. It cannot change anything, refusals are fixed texts
 written in code, and the judge checks a sample of answers before they are shown. A rejected answer is
 replaced with "I'm not sure, please check with your security team."
+
+## Branding
+
+Colours are at the top of `alert_helper/static/cpx.css`. The CPX wordmark is text, set in `drawFrame` in
+`alert_helper/static/common.js`. Replace it there with the official logo file.
 
 ## Setup on your own computer
 
@@ -81,6 +84,8 @@ The latest measurements are in [results.md](results.md).
 
 ## Limitations
 
+- All actions are simulated: decisions are recorded, but nothing is changed on any system.
+- The policy in `data/policy.txt` was written for this project. Replace it with the approved company policy.
 - The data is synthetic, and the labels were drafted together with the policy. Real alerts are messier.
 - The judge is an AI and makes mistakes. See results.md for how often it agrees with the labels.
   By default it uses the same AI model as the agents, so it may share their blind spots.

@@ -15,9 +15,9 @@ MESSAGES = {
     "sent": "Email sent",
     "not_set_up": "Email is not set up yet",
     "daily_limit": "Daily email limit reached",
-    "wrong_supabase_key": "Email failed: Supabase rejected the key",
-    "wrong_resend_key": "Email failed: Resend rejected the key",
-    "resend_refused": "Email failed: Resend refused it. Check the recipient address",
+    "wrong_supabase_key": "Email failed: check the server settings",
+    "wrong_resend_key": "Email failed: the email service rejected the key",
+    "resend_refused": "Email failed: check the recipient address",
 }
 
 
@@ -41,7 +41,7 @@ def open_review(run_id: str, raw: RawAlert, steps: list[dict], email: bool) -> d
 
 def send(review: dict, html: str) -> str:
     # No details in the subject line: it can show up on a locked phone.
-    subject = "Security alert: your review is needed"
+    subject = "CPX security alert: your review is needed"
     if not config.USE_SUPABASE:
         folder = config.PROJECT_DIR / "outbox"
         folder.mkdir(exist_ok=True)
@@ -78,11 +78,13 @@ def build_html(review: dict, steps: list[dict], link: str) -> str:
     )
     return (
         '<div style="font:16px/1.5 Arial,sans-serif;color:#1c2733;max-width:600px">'
+        '<p style="font-size:28px;font-weight:800;color:#d9500b;margin:0">CPX</p>'
+        '<p style="font-size:14px;color:#5b6876;margin:0">Alert Triage</p>'
         f'<h1 style="font-size:22px">{escape(review["title"])}</h1>'
         f'<table style="border-collapse:collapse">{table}</table>'
-        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#0b5cad;color:#ffffff;'
+        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#ff6b1a;color:#1c0d02;font-weight:bold;'
         'padding:12px 20px;border-radius:6px;text-decoration:none">Review and ask questions</a></p>'
         f'<p style="font-size:14px;color:#5b6876">This link works for {config.LINK_HOURS} hours. '
         "Do not forward it: anyone with the link can see this alert.<br>"
-        "This is a demo with made-up data. Nothing has been changed on any system.</p></div>"
+        "No system has been changed.</p></div>"
     )

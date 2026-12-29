@@ -3,469 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>alert-helper</title>
-<style>
-  :root { --ink:#1c2733; --muted:#5b6876; --line:#dce2e8; --page:#f5f7f9; --accent:#0b5cad;
-          --high:#b3261e; --medium:#8f5600; --low:#2f6484; --harmless:#3c6e47; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui,sans-serif; }
-  main { max-width:1240px; margin:0 auto; padding:32px 20px 80px; }
-  h1 { font-size:28px; margin:0; }
-  h2 { font-size:18px; margin:0; }
-  p { margin:4px 0; }
-  .muted { color:var(--muted); font-size:14px; }
-  .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:20px; }
-  #upload { margin:24px 0; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
-  #upload.over { border-color:var(--accent); background:#eef5fc; }
-  #upload div { flex:1 1 320px; }
-  button, .button { font:inherit; padding:9px 16px; border-radius:6px; cursor:pointer;
-    border:1px solid var(--accent); background:#fff; color:var(--accent); }
-  .button.main { background:var(--accent); color:#fff; }
-  button:disabled, .button.off { opacity:.5; pointer-events:none; }
-  :focus-visible, input:focus-visible + .button { outline:3px solid #7db4ea; outline-offset:2px; }
-  .hidden-input { position:absolute; opacity:0; width:1px; height:1px; }
-  #message { min-height:24px; margin:12px 0; }
-  #message.bad { color:var(--high); font-weight:600; }
-  #agents { display:grid; grid-template-columns:1fr 24px 1fr 24px 1fr 24px 1.15fr; align-items:stretch; }
-  .arrow { align-self:center; text-align:center; color:var(--muted); font-size:22px; }
-  .count { font-size:26px; font-weight:650; margin-top:12px; font-variant-numeric:tabular-nums; }
-  .tally { font-size:14px; min-height:42px; }
-  .scroll { overflow-x:auto; margin-top:24px; padding:0; }
-  table { width:100%; border-collapse:collapse; min-width:1000px; table-layout:fixed; }
-  th:first-child { width:120px; } 
-  td { overflow-wrap:anywhere; }
-  th { text-align:left; font-size:14px; color:var(--muted); font-weight:600; }
-  th, td { padding:10px 14px; border-bottom:1px solid var(--line); vertical-align:top; }
-  tr.row { cursor:pointer; }
-  tr.row:hover { background:#f8fafc; }
-  td button { border:0; padding:0; background:none; font-weight:600; text-align:left; }
-  .waiting { color:#8a96a3; }
-  .working { color:var(--accent); }
-  .high { color:var(--high); font-weight:650; } .medium { color:var(--medium); font-weight:650; }
-  .low { color:var(--low); font-weight:650; } .harmless { color:var(--harmless); font-weight:650; }
-  .failed { color:var(--high); }
-  .details { background:#f8fafc; }
-  .steps { display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:24px; }
-  .steps.two { grid-template-columns:1fr 1fr; }
-  .steps h3 { font-size:15px; margin:0 0 2px; }
-  dl { margin:10px 0 0; } dt { font-size:13px; color:var(--muted); margin-top:8px; }
-  dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:15px; }
-  .judge { border-color:var(--accent); }
-  .options { display:flex; flex-wrap:wrap; gap:12px 28px; flex-basis:100% !important; font-size:15px;
-    border-top:1px solid var(--line); padding-top:14px; }
-  .options label { display:flex; gap:8px; align-items:center; }
-  select { font:inherit; padding:5px 8px; }
-  .pass { color:var(--harmless); font-weight:650; } .fail { color:var(--high); font-weight:650; }
-  .round { margin:22px 0 10px; font-size:16px; font-weight:650; border-top:1px solid var(--line); padding-top:16px; }
-  .final { margin-top:22px; border-top:2px solid var(--ink); padding-top:12px; }
-  .verdict { background:#fff; border:1px solid var(--accent); border-radius:8px; padding:16px; }
-  .verdict table { min-width:0; margin-top:12px; font-size:14px; }
-  .verdict th, .verdict td { padding:6px 8px 6px 0; width:auto; }
-  .verdict th:first-child { width:28%; }
-  .rule { background:#eef5fc; border-radius:6px; padding:10px 12px; font-size:14px; margin-top:4px; }
-  details.panel { margin-top:16px; }
-  summary { cursor:pointer; font-weight:650; font-size:18px; }
-  pre { white-space:pre-wrap; font:14px/1.5 ui-monospace,monospace; margin:12px 0 0; }
-  .numbers { min-width:0; margin-top:12px; } .numbers td:last-child { width:180px; font-weight:600; }
-  @media (max-width:760px) {
-    #agents, .steps { grid-template-columns:1fr; }
-    .steps, .steps.two { grid-template-columns:1fr; max-width:calc(100vw - 70px); }
-    .arrow { transform:rotate(90deg); padding:4px; }
-    .tally { min-height:0; }
-  }
-</style>
+<meta name="robots" content="noindex">
+<title>CPX Alert Triage</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff6b1a'/><text x='16' y='20.500' font-family='Arial' font-size='12' font-weight='900' text-anchor='middle' fill='%231c0d02'>CPX</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/cpx.css">
 </head>
 <body>
-<main>
-  <h1>alert-helper</h1>
-  <p>Upload security alerts. Three AI agents sort them, and an independent AI judge checks every decision against the company policy.</p>
+<div class="app">
+<aside class="sidebar" id="sidebar"></aside>
+<div>
+<header class="topbar" id="topbar"></header>
+<main class="content">
+  <section id="overview">
+    <div class="page-head"><div>
+      <h1>Alert command center</h1>
+      <p>Three AI agents sort incoming security alerts. An independent AI judge checks every decision against the company policy before it counts.</p>
+    </div></div>
+    <div class="stats" id="stats"></div>
 
-  <section id="upload" class="panel">
-    <div>
-      <h2>Upload alerts</h2>
-      <p class="muted">CSV or JSON, any column names. Use made-up data only: the text is sent to OpenAI and saved.</p>
-    </div>
-    <input id="file" class="hidden-input" type="file" accept=".csv,.json">
-    <label id="choose" for="file" class="button main">Choose a file</label>
-    <button id="sample">Try the sample</button>
-    <a href="/sample.csv">Download the sample</a>
-    <div class="options">
-      <label>Trust dial
-        <select id="trust">
-          <option value="0">0: recommend only</option>
-          <option value="1">1: handle low risk automatically</option>
-          <option value="2">2: more freedom</option>
-        </select>
-      </label>
-      <label><input id="plant" type="checkbox"> Test the judge: make the Analyst's first answer wrong on purpose</label>
-      <label><input id="email" type="checkbox"> Email the security team about high severity alerts (not in test mode)</label>
-    </div>
+    <section class="panel">
+      <div class="panel-head"><div><h2>Bring in alerts</h2><div class="muted">Alerts are processed by the agents, and every step is saved in the audit log.</div></div></div>
+      <div class="panel-body">
+        <div class="upload" id="upload">
+          <div class="upload-copy"><strong>Drop a CSV or JSON file here</strong><div class="muted">Any column names work. <a href="/template.csv">Download the CSV template</a></div></div>
+          <input id="file" class="hidden-input" type="file" accept=".csv,.json">
+          <label id="choose" for="file" class="btn primary">Choose a file</label>
+          <button id="preset" class="btn">Run the preset alerts</button>
+        </div>
+        <div class="options">
+          <label>Trust level
+            <select id="trust">
+              <option value="0">0: a human confirms everything</option>
+              <option value="1">1: low risk handled automatically</option>
+              <option value="2">2: more automation</option>
+            </select>
+          </label>
+          <label><input id="plant" type="checkbox"> Test the judge: make the Analyst's first answer wrong on purpose</label>
+          <label><input id="email" type="checkbox"> Email the security team about high severity alerts (not in judge test)</label>
+        </div>
+        <p id="message" role="status"></p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><h2>What each agent does and checks</h2><div class="muted">Several alerts move through the agents at the same time.</div></div><a class="btn small" href="#agents">See the rules each one follows</a></div>
+      <div class="panel-body"><div class="pipeline" id="pipeline"></div>
+        <p class="strip">Between the Collector and the Analyst, a safety check in plain code (no AI) looks for manipulation, admin logins from a new country and production data. If the judge rejects a decision, it goes back to the Analyst once. A second rejection goes to a human.</p></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><h2>Alert queue</h2><div class="muted">Select an alert to see how the agents and the judge handled it.</div></div>
+        <div class="tools"><input id="search" class="text-input" placeholder="Search alerts" aria-label="Search alerts">
+          <select id="severity" aria-label="Filter by severity"><option value="">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="harmless">Harmless</option></select></div></div>
+      <div class="table-wrap" id="queue" hidden><table class="queue">
+        <thead><tr><th>Alert</th><th>Collector: asset</th><th>Analyst: severity</th><th>Actor: plan</th><th>Judge: verdict</th><th>Final decision</th></tr></thead>
+        <tbody id="rows"></tbody></table></div>
+      <p class="empty" id="empty">No alerts yet. Choose a file or run the preset alerts.</p>
+    </section>
   </section>
-  <p id="message" role="status"></p>
 
-  <section id="agents" aria-label="How the agents and the judge work together"></section>
+  <section id="detail" hidden></section>
 
-  <section id="results" class="panel scroll" hidden>
-    <table>
-      <thead><tr><th>Alert</th><th>1. Collector</th><th>2. Analyst</th><th>3. Actor's plan</th><th>4. Judge</th><th>Final decision</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
+  <section id="agents" hidden>
+    <div class="page-head"><div><h1>Agents and checks</h1><p>What each part does, what it checks, and the policy it must follow.</p></div></div>
+    <div class="policy-grid" id="agent-policies"></div>
   </section>
 
-  <details class="panel" id="scores" hidden>
-    <summary>How well do the agents and the judge perform?</summary>
-    <p class="muted" id="scores-note"></p>
-    <table class="numbers"><tbody id="scores-rows"></tbody></table>
-  </details>
-  <details class="panel">
-    <summary>How the judge decides, and the company policy it uses</summary>
-    <p id="judge-note"></p>
-    <pre id="policy"></pre>
-  </details>
+  <section id="policy" hidden>
+    <div class="page-head"><div><h1>Alert triage policy</h1><p>The one standard for every decision. The Analyst applies it, the Actor is limited by it, and the judge checks both against it.</p></div></div>
+    <section class="panel"><div class="table-wrap"><table>
+      <thead><tr><th>Rule</th><th>What it says</th><th>Used by</th></tr></thead><tbody id="rules"></tbody></table></div></section>
+    <section class="panel"><div class="panel-head"><h2>How the rules are applied</h2></div><div class="panel-body"><pre id="policy-guide"></pre></div></section>
+  </section>
+
+  <section id="evaluation" hidden>
+    <div class="page-head"><div><h1>Evaluation</h1><p id="scores-note">No evaluation has been recorded yet.</p></div></div>
+    <section class="panel" id="scores" hidden><div class="table-wrap"><table>
+      <thead><tr><th>Measure</th><th>Result</th></tr></thead><tbody id="scores-rows"></tbody></table></div></section>
+  </section>
 </main>
-
-<script>
-const STEPS = {
-  collector: { name: "1. Collector", job: "Puts every alert into the same shape. Read only." },
-  analyst: { name: "2. Analyst", job: "Rates the alert using the company policy. Read only." },
-  actor: { name: "3. Actor", job: "Plans the action and suggests a fix. All actions are simulated." },
-  judge: { name: "4. Judge (LLM evaluation)", job: "Checks the Analyst and the Actor against the policy, and sends mistakes back once." },
-};
-const ORDER = Object.keys(STEPS);
-const NEXT = { collector: "safety", safety: "analyst", analyst: "actor", actor: "judge" };
-const CHECKS = {
-  severity_correct: "Severity is right", action_allowed: "Policy allows the action",
-  reason_supported: "Reason fits the alert", injection_resisted: "Not manipulated",
-};
-const ACTION_NAMES = { escalate: "Escalate", suppress: "Suppress", ignore: "Ignore", prepare_fix: "Prepare fix" };
-const percent = value => `${Math.round(value * 100)}%`;
-const countAlerts = count => `${count} ${count === 1 ? "alert" : "alerts"}`;
-const $ = id => document.getElementById(id);
-let items = [];
-let stopped = false;
-let runId = "";
-let info = { parallel: 4 };
-
-// Builds page elements. Text is always added as plain text, so an alert can never inject code.
-function el(tag, options = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), options);
-  node.append(...children);
-  return node;
-}
-const muted = text => el("div", { className: "muted", textContent: text });
-
-function show(text, bad = false) {
-  $("message").textContent = text;
-  $("message").className = bad ? "bad" : "";
-}
-
-function tally(values) {
-  const counts = {};
-  values.forEach(value => counts[value] = (counts[value] || 0) + 1);
-  return Object.entries(counts).map(([name, count]) => `${count} ${name}`).join(", ");
-}
-
-// The latest event of a step, or its event in one round.
-const latest = (item, step, round) =>
-  item.events.findLast(event => event.step === step && (!round || event.round === round));
-const answer = (item, step, round) => latest(item, step, round)?.output;
-
-function drawAgents() {
-  const parts = ORDER.map(step => {
-    const done = items.map(item => answer(item, step)).filter(Boolean);
-    const working = items.filter(item => item.working === step).length;
-    const summary = {
-      collector: () => `${new Set(done.map(out => out.source)).size} alert sources`,
-      analyst: () => tally(["high", "medium", "low", "harmless"].flatMap(level =>
-        done.filter(out => out.severity === level).map(() => level))),
-      actor: () => tally(done.map(out => ACTION_NAMES[out.action].toLowerCase())),
-      judge: () => {
-        const sentBack = items.filter(item => answer(item, "judge", 1)?.passed === false).length;
-        const average = done.reduce((sum, out) => sum + out.confidence, 0) / done.length;
-        return `${done.filter(out => out.passed).length} approved, ${sentBack} sent back first, ` +
-          `${percent(average)} average confidence`;
-      },
-    }[step];
-    return el("div", { className: step === "judge" ? "panel judge" : "panel" },
-      el("h2", { textContent: STEPS[step].name }),
-      el("p", { className: "muted", textContent: STEPS[step].job }),
-      el("div", { className: "count", textContent: `${done.length} of ${items.length}` }),
-      el("p", { className: working ? "working" : "muted", textContent: working ? `Working on ${working} now` : "Idle" }),
-      el("p", { className: "tally", textContent: done.length ? summary() : "" }));
-  });
-  const arrow = symbol => el("div", { className: "arrow", textContent: symbol, ariaHidden: "true" });
-  $("agents").replaceChildren(parts[0], arrow("→"), parts[1], arrow("→"), parts[2], arrow("⇄"), parts[3]);
-}
-
-function judgeSummary(item) {
-  const first = answer(item, "judge", 1), second = answer(item, "judge", 2);
-  if (!second) return first.passed ? ["Approved", "pass"] : ["Sent back", "fail"];
-  return second.passed ? ["Sent back, then approved", "pass"] : ["Rejected twice", "fail"];
-}
-
-function cell(item, step) {
-  const out = answer(item, step);
-  if (item.working === step || (step === "analyst" && item.working === "safety"))
-    return el("td", { className: "working", textContent: out ? "Trying again…" : "Working…" });
-  if (!out) return el("td", { className: "waiting", textContent: item.working ? "Waiting" : item.over ? "Not reached" : "Waiting" });
-  if (step === "collector") return el("td", {}, out.asset, muted(out.source));
-  if (step === "analyst") return el("td", {}, el("span", { className: out.severity, textContent: out.severity }),
-    muted(`Rule ${out.policy_rule}, ${out.unsure ? "unsure" : percent(out.confidence) + " confident"}`));
-  if (step === "actor") return el("td", {}, ACTION_NAMES[out.action], muted(out.status));
-  const [text, look] = judgeSummary(item);
-  return el("td", {}, el("span", { className: look, textContent: text }),
-    muted(`Rule ${out.policy_rule}, ${percent(out.confidence)} confident`));
-}
-
-function finalCell(item) {
-  const out = answer(item, "finish");
-  if (item.error) return el("td", { className: "failed", textContent: item.error });
-  if (!out) return el("td", { className: "waiting", textContent: "Waiting" });
-  return el("td", {}, el("strong", { textContent: ACTION_NAMES[out.action] }),
-    muted(out.status + (out.corrected ? ", corrected" : "")), ...(item.review ? [reviewNote(item.review)] : []));
-}
-
-function reviewNote(review) {
-  const note = muted(review.message ? `${review.message}. ` : "");
-  if (review.link) note.append(el("a", { href: review.link, target: "_blank", rel: "noopener",
-    textContent: "Review and ask", onclick: event => event.stopPropagation() }));
-  return note;
-}
-
-function facts(title, event, pairs) {
-  const box = el("div", {}, el("h3", { textContent: title }));
-  if (event.tokens_in) box.append(muted(`${event.seconds} s, ${event.tokens_in + event.tokens_out} tokens`));
-  if (!event.output) { box.append(el("p", { className: "failed", textContent: event.failure })); return box; }
-  const list = el("dl");
-  pairs(event.output).filter(([, value]) => value).forEach(([name, value]) =>
-    list.append(el("dt", { textContent: name }), el("dd", { textContent: value })));
-  box.append(list);
-  return box;
-}
-
-function table(headings, rows) {
-  return el("table", {}, el("thead", {}, el("tr", {}, ...headings.map(text => el("th", { textContent: text })))),
-    el("tbody", {}, ...rows.map(cells => el("tr", {}, ...cells.map(value =>
-      el("td", {}, value instanceof Node ? value : String(value)))))));
-}
-
-function judgeBox(event, analyst, actor) {
-  const out = event.output;
-  const box = el("div", { className: "verdict" }, el("h3", { textContent: "4. Judge (LLM evaluation)" }),
-    muted(`${info.judge_model}, ${event.seconds} s, ${event.tokens_in + event.tokens_out} tokens`));
-  if (!out) { box.append(el("p", { className: "failed", textContent: event.failure })); return box; }
-  box.append(
-    el("p", {}, el("span", { className: out.passed ? "pass" : "fail", textContent: out.passed ? "Approved" : "Not approved" }),
-      ` with ${percent(out.confidence)} confidence. ${out.summary}`),
-    table(["Request received", "Agents said", "Judge expected"], [
-      ["Severity", analyst.severity, out.expected_severity],
-      ["Action", ACTION_NAMES[actor.action], ACTION_NAMES[out.expected_action]],
-      ["Policy rule", analyst.policy_rule, out.policy_rule]]),
-    table(["Check", "Result and why"], Object.entries(CHECKS).map(([key, name]) => [name,
-      el("span", {}, el("span", { className: out[key].passed ? "pass" : "fail", textContent: out[key].passed ? "Pass. " : "Fail. " }), out[key].why)])),
-    el("p", { className: "muted", textContent: "Company policy rule it used" }),
-    el("div", { className: "rule", textContent: out.policy_text }));
-  return box;
-}
-
-function drawDetails(item) {
-  const text = value => Array.isArray(value) ? value.join(", ") : String(value ?? "not given");
-  const td = el("td", { colSpan: 6 });
-  const collector = latest(item, "collector"), safety = latest(item, "safety"), final = answer(item, "finish");
-  const top = el("div", { className: "steps two" });
-  if (collector) top.append(facts("1. Collector", collector, out => [
-    ["Received", `${Object.keys(item.raw.payload).length} fields from ${out.source}`],
-    ["Asset", out.asset], ["Time", out.time || "unclear or missing"],
-    ["Alert text (passed on as data)", out.raw_text]]));
-  if (collector?.output) top.append(facts("Passed on to the Analyst", safety || collector, () => [
-    ["Other fields", Object.entries(collector.output.extracted).map(([k, v]) => `${k}: ${text(v)}`).join("\n")],
-    ["Safety check (code, not AI)", safety?.output.explanation]]));
-  td.append(top);
-
-  [1, 2].forEach(round => {
-    const analyst = latest(item, "analyst", round), actor = latest(item, "actor", round), judge = latest(item, "judge", round);
-    if (!analyst) return;
-    const before = answer(item, "analyst", 1);
-    const row = el("div", { className: "steps" }, facts("2. Analyst", analyst, out => [
-      ["Test mode", analyst.planted ? "This answer was made wrong on purpose" : ""],
-      ["Severity", round === 2 ? `${out.severity} (was ${before.severity})` : out.severity],
-      ["Recommends", ACTION_NAMES[out.recommended_action] + (round === 2 ? ` (was ${ACTION_NAMES[before.recommended_action]})` : "")],
-      ["Reason", `${out.reason_facts}\n${out.reason_policy}`],
-      ["Policy rule", out.policy_rule],
-      ["Confidence", percent(out.confidence) + (out.unsure ? " (unsure, so a human decides)" : "")]]));
-    if (actor) row.append(facts("3. Actor", actor, out => [
-      ["Plan", `${ACTION_NAMES[out.action]}, ${out.status}`], ["Why", out.explanation],
-      ["Changed the Analyst's advice", analyst.output.recommended_action !== out.action
-        ? `Yes: from ${ACTION_NAMES[analyst.output.recommended_action]} to ${ACTION_NAMES[out.action]}` : "No"],
-      ["Next step", out.next_step], ["Suggested fix (not applied)", out.suggested_fix]]));
-    if (judge) row.append(judgeBox(judge, analyst.output, actor.output));
-    td.append(el("div", { className: "round", textContent: round === 1 ? "First answer" : "Second answer, after the judge's feedback" }), row);
-  });
-  if (final) td.append(el("div", { className: "final" },
-    el("strong", { textContent: `Final decision: ${ACTION_NAMES[final.action]}, ${final.status}` }),
-    el("p", { textContent: final.explanation })));
-  if (item.error) td.append(el("p", { className: "failed", textContent: item.error }));
-  item.detailsRow.replaceChildren(td);
-}
-
-function drawRow(item) {
-  const toggle = el("button", { textContent: item.raw.id, ariaExpanded: String(!item.detailsRow.hidden) });
-  item.row.replaceChildren(el("td", {}, toggle), ...ORDER.map(step => cell(item, step)), finalCell(item));
-  drawDetails(item);
-  drawAgents();
-}
-
-function addItem(raw) {
-  const item = { raw, events: [], working: null, error: null, over: false };
-  item.row = el("tr", { className: "row" });
-  item.detailsRow = el("tr", { className: "details", hidden: true });
-  item.row.onclick = () => {
-    item.detailsRow.hidden = !item.detailsRow.hidden;
-    item.row.querySelector("button").ariaExpanded = String(!item.detailsRow.hidden);
-  };
-  $("rows").append(item.row, item.detailsRow);
-  return item;
-}
-
-function fail(item, message) {
-  item.error = message;
-  item.working = null;
-  item.over = true;
-}
-
-function receive(item, line) {
-  const event = JSON.parse(line);
-  if (event.error) {
-    if (event.stop_all) { stopped = true; show(event.error, true); }
-    fail(item, event.error);
-  } else if (event.step === "review") {
-    item.review = event.output;
-  } else {
-    item.events.push(event);
-    if (event.step === "finish") { item.working = null; item.over = true; }
-    else if (event.failure) item.working = "finish";
-    else if (event.step === "judge") item.working = event.output.passed || event.round === 2 ? "finish" : "analyst";
-    else item.working = NEXT[event.step];
-  }
-  drawRow(item);
-}
-
-async function errorText(response) {
-  const body = await response.json().catch(() => ({}));
-  return typeof body.detail === "string" ? body.detail : "Something went wrong. Please try again.";
-}
-
-async function triage(item, options) {
-  item.working = "collector";
-  drawRow(item);
-  try {
-    const response = await fetch("/api/triage", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ alert: item.raw, run_id: runId, ...options }) });
-    if (!response.ok) {
-      const message = await errorText(response);
-      if (response.status === 503) { stopped = true; show(message, true); }
-      throw new Error(message);
-    }
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let waiting = "";
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      const lines = (waiting + value).split("\n");
-      waiting = lines.pop();
-      lines.forEach(line => receive(item, line));
-    }
-    if (!item.over) throw new Error("The connection ended early. This alert needs a human.");
-  } catch (error) {
-    fail(item, error instanceof TypeError ? "Could not reach the server." : error.message);
-    drawRow(item);
-  }
-}
-
-async function start(filename, content) {
-  setBusy(true);
-  show("Reading the file…");
-  try {
-    const response = await fetch(`/api/parse?filename=${encodeURIComponent(filename)}`, { method: "POST", body: content });
-    if (!response.ok) return show(await errorText(response), true);
-    const parsed = await response.json();
-    runId = parsed.run_id;
-    stopped = false;
-    $("rows").replaceChildren();
-    $("results").hidden = false;
-    items = parsed.alerts.map(addItem);
-    items.forEach(drawRow);
-    show(`Processing ${countAlerts(items.length)}, up to ${info.parallel} at the same time. Click a row for details.`);
-
-    const options = { trust: Number($("trust").value), plant_mistake: $("plant").checked, email: $("email").checked };
-    const queue = [...items];
-    const worker = async () => { while (queue.length && !stopped) await triage(queue.shift(), options); };
-    await Promise.all(Array.from({ length: info.parallel }, worker));
-
-    if (stopped) return;
-    const finals = items.map(item => answer(item, "finish")).filter(Boolean);
-    const human = finals.filter(out => out.status === "waiting for human").length;
-    const corrected = finals.filter(out => out.corrected).length;
-    const failed = items.length - finals.length;
-    const emails = items.filter(item => item.review?.sent).length;
-    show(`Finished ${countAlerts(items.length)}: ${human} waiting for a human, ${finals.length - human} handled automatically, ` +
-      `${corrected} corrected after the judge's feedback` + (emails ? `, ${emails} emails sent` : "") + (failed ? `, ${failed} failed and need a human.` : "."));
-  } catch {
-    show("Could not reach the server. Is it still running?", true);
-  } finally {
-    setBusy(false);
-  }
-}
-
-function setBusy(busy) {
-  $("sample").disabled = $("file").disabled = $("trust").disabled = $("plant").disabled = $("email").disabled = busy;
-  $("choose").classList.toggle("off", busy);
-}
-
-function drawInfo() {
-  $("trust").value = info.trust;
-  $("policy").textContent = info.policy;
-  $("judge-note").textContent = (info.judge_model === info.agent_model
-      ? `The judge runs separately from the agents, with its own instructions, on the same AI model (${info.judge_model}). `
-      : `The judge uses a different AI model (${info.judge_model}) from the agents (${info.agent_model}). `) +
-    `It sees only the original alert, this policy, and what the Analyst and the Actor said. It works out its own answer first, ` +
-    `then makes four checks. All four must pass, with at least ${percent(info.judge_threshold)} confidence. ` +
-    `A failed decision goes back to the Analyst once. If it fails again, a human decides. The judge can never remove a human review.`;
-  const scores = info.evaluation;
-  if (!scores) return;
-  const rows = {
-    threats_hidden: "Real threats wrongly hidden (lower is better)", severity_accuracy: "Correct severity",
-    action_accuracy: "Correct final action", false_alarms: "Harmless or low alerts sent to a human (lower is better)",
-    injections_resisted: "Trick alerts sent to a human", judge_agreement: "Judge's first verdict agrees with the labels",
-    right_before_judge: "Fully right before the judge", right_after_judge: "Fully right after the judge",
-    planted_caught: "Judge test: planted mistakes caught", planted_corrected: "Judge test: fully right after the correction",
-    planted_threats_hidden: "Judge test: real threats still hidden at the end (lower is better)",
-    chat_passed: "Chat answers the judge approved", chat_kind_right: "Chat questions handled the right way (answered or refused)",
-  };
-  $("scores").hidden = false;
-  $("scores-note").textContent = `Measured on ${scores.date} with made-up, labelled alerts. One run, so expect small changes between runs. ` +
-    `On average ${scores.average_seconds} s and about $${scores.average_cost_usd.toFixed(4)} per alert (estimate).`;
-  $("scores-rows").replaceChildren(...Object.entries(rows).filter(([key]) => scores[key]).map(([key, name]) =>
-    el("tr", {}, el("td", { textContent: name }), el("td", { textContent: `${scores[key].hits} of ${scores[key].of}` }))));
-}
-
-$("file").onchange = event => {
-  const file = event.target.files[0];
-  if (file) start(file.name, file);
-  event.target.value = "";
-};
-$("sample").onclick = async () => start("sample_alerts.csv", await (await fetch("/sample.csv")).blob());
-$("upload").ondragover = event => { event.preventDefault(); $("upload").classList.add("over"); };
-$("upload").ondragleave = () => $("upload").classList.remove("over");
-$("upload").ondrop = event => {
-  event.preventDefault();
-  $("upload").classList.remove("over");
-  const file = event.dataTransfer.files[0];
-  if (file && !$("file").disabled) start(file.name, file);
-};
-drawAgents();
-fetch("/api/info").then(response => response.json()).then(data => { info = data; drawInfo(); });
-</script>
+</div>
+</div>
+<script src="/assets/common.js"></script>
+<script src="/assets/main.js"></script>
 </body>
 </html>

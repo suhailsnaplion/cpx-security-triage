@@ -153,7 +153,8 @@ def decide_outcome(state: State) -> FinalOutcome:
         return to_human("The judge agreed but was not confident enough, so a human decides.")
     if corrected and first_plan.status == "waiting for human" and plan.status == "automatic":
         return to_human("The correction would skip human review, so a human confirms it first.")
-    explanation = "The judge approved the corrected decision." if corrected else "The judge approved."
+    approval = "The judge approved the corrected decision." if corrected else "The judge approved."
+    explanation = f"{plan.explanation} {approval}"
     return FinalOutcome(
         action=plan.action, status=plan.status, explanation=explanation, corrected=corrected
     )
