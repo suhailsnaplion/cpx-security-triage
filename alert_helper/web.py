@@ -56,7 +56,12 @@ def triage(raw: RawAlert):
     except UploadError as error:
         raise HTTPException(400, str(error)) from error
     if not config.AI_READY:
-        raise HTTPException(503, "The AI connection is not set up yet. See the README.")
+        needed = {
+            "SUPABASE_URL": config.SUPABASE_URL,
+            "SUPABASE_SECRET_KEY": config.SUPABASE_SECRET_KEY,
+        }
+        missing = " and ".join(name for name, value in needed.items() if not value)
+        raise HTTPException(503, f"The AI connection is not set up yet. Missing: {missing}.")
     return StreamingResponse(run_agents(raw), media_type="application/x-ndjson")
 
 
