@@ -4,7 +4,7 @@ evaluation all use this, so they always behave the same way. It also writes the 
 import json
 from datetime import datetime, timezone
 
-from alert_helper import config, database
+from alert_helper import config, database, notify
 from alert_helper.llm import explain_setup_error
 from alert_helper.pipeline import build_pipeline
 from alert_helper.schemas import RawAlert
@@ -20,8 +20,11 @@ OUTPUT_OF = {
 pipeline = build_pipeline()
 
 
-def triage(raw: RawAlert, trust=config.AUTONOMY_LEVEL, plant_mistake=False, run_id="local"):
-    """Yield one dictionary per step. The last one is "finish", or an "error"."""
+def triage(raw: RawAlert, trust=config.AUTONOMY_LEVEL, plant_mistake=False, run_id="local", email=False):
+    """Yield one dictionary per step. The last one is "finish", or an "error".
+
+    With email=True, a real threat adds one more step, "email". Test mode never sends email.
+    """
     steps = []
     start = {"raw": raw, "trust": trust, "plant_mistake": plant_mistake}
     current_round = 1
@@ -43,11 +46,22 @@ def triage(raw: RawAlert, trust=config.AUTONOMY_LEVEL, plant_mistake=False, run_
                 if name == "finish":
                     write_audit_log(run_id, raw, trust, plant_mistake, steps)
                 yield event
+        if email and not plant_mistake and notify.is_real_threat(steps):
+            yield {"step": "email", "output": email_team(run_id, raw, steps)}
     except Exception as error:  # explain in plain English, without technical details
         setup_problem = explain_setup_error(error)
         print(f"Alert failed: {type(error).__name__}")  # for the server log, never the content
         message = setup_problem or f"This alert failed ({type(error).__name__}) and needs a human."
         yield {"error": message, "stop_all": bool(setup_problem)}
+
+
+def email_team(run_id, raw, steps):
+    """A problem with the email must never hide the decision, so report it and carry on."""
+    try:
+        return notify.notify(run_id, raw, steps)
+    except Exception as error:
+        print(f"Email failed: {type(error).__name__}")
+        return {"sent": False, "message": "Email failed", "link": ""}
 
 
 def write_audit_log(run_id, raw, trust, plant_mistake, steps):

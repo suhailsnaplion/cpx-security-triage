@@ -24,5 +24,11 @@ def rule_text(rule_id):
     return rules()[rule_id]
 
 
+def rule_title(rule_id):
+    """Return the short name of a rule, for example "Admin login from a new country"."""
+    name = re.sub(r"^P\d+ (\[ALWAYS HUMAN\] )?", "", rule_text(rule_id))
+    return name.split(".")[0]
+
+
 def always_human_rules():
     return {rule_id for rule_id, rule in rules().items() if "[ALWAYS HUMAN]" in rule}

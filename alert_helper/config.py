@@ -1,6 +1,7 @@
 """All settings in one place. Secrets come from the .env file, never from here."""
 
 import os
+import secrets
 import tempfile
 from pathlib import Path
 
@@ -39,6 +40,9 @@ AUTO_HANDLE_CONFIDENCE = 0.8
 # The judge's approval only counts at or above this confidence. Otherwise a human decides.
 JUDGE_CONFIDENCE_THRESHOLD = 0.7
 
+# --- Email links ----------------------------------------------------------------
+LINK_HOURS = 24
+
 # --- Allowed values -----------------------------------------------------------
 SEVERITIES = ["high", "medium", "low", "harmless"]
 ACTIONS = ["escalate", "suppress", "ignore", "prepare_fix"]
@@ -69,6 +73,15 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 
 USE_SUPABASE = bool(SUPABASE_URL and SUPABASE_SECRET_KEY)
 AI_READY = USE_SUPABASE or bool(OPENAI_API_KEY)
+
+# Signs the links in emails. Without Supabase, links only work until the program restarts.
+LINK_SECRET = SUPABASE_SECRET_KEY or secrets.token_hex(32)
+
+# The address used in email links: BASE_URL if set, else Vercel's address, else this computer.
+VERCEL_ADDRESS = os.getenv("VERCEL_PROJECT_PRODUCTION_URL", "")
+BASE_URL = os.getenv("BASE_URL", "").strip().rstrip("/") or (
+    f"https://{VERCEL_ADDRESS}" if VERCEL_ADDRESS else "http://localhost:8000"
+)
 
 # Optional LangSmith tracing: only on when a key is set.
 os.environ["LANGSMITH_TRACING"] = "true" if os.getenv("LANGSMITH_API_KEY") else "false"

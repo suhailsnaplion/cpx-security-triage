@@ -1,0 +1,87 @@
+"""Emails the security team when a serious alert is escalated.
+
+The email goes through the Supabase function send-alert-email, which holds the Resend key and
+the recipient. If email is not set up, the email is written to the outbox folder instead.
+"""
+
+from html import escape
+
+import httpx
+
+from alert_helper import config, links, reviews
+from alert_helper.schemas import RawAlert
+
+MESSAGES = {
+    "sent": "Email sent",
+    "not_set_up": "Email is not set up yet",
+    "daily_limit": "Daily email limit reached",
+    "wrong_supabase_key": "Email failed: Supabase rejected the key",
+    "wrong_resend_key": "Email failed: Resend rejected the key",
+    "resend_refused": "Email failed: Resend refused it. Check the recipient address",
+}
+
+
+def is_real_threat(steps: list[dict]) -> bool:
+    outputs = {step["step"]: step["output"] for step in steps}
+    severity = (outputs.get("analyst") or {}).get("severity")
+    return severity == "high" and outputs["finish"]["action"] == "escalate"
+
+
+def notify(run_id: str, raw: RawAlert, steps: list[dict]) -> dict:
+    """Save the alert, then send the email. Return what happened, for the page and the log."""
+    review = reviews.save(run_id, raw, steps)
+    link = f"{config.BASE_URL}/review/{links.make_token(review['id'])}"
+    code = send(review, build_html(review, steps, link))
+    message = MESSAGES.get(code, "Email failed")
+    reviews.add_event(review["id"], message)
+    # Show the link on screen only when the email did not go out, so the demo still works.
+    return {"sent": code == "sent", "message": message, "link": "" if code == "sent" else link}
+
+
+def send(review: dict, html: str) -> str:
+    # No details in the subject line: it can show up on a locked phone.
+    subject = "Security alert: your review is needed"
+    if not config.USE_SUPABASE:
+        folder = config.PROJECT_DIR / "outbox"
+        folder.mkdir(exist_ok=True)
+        (folder / f"{review['id']}.html").write_text(html, encoding="utf-8")
+        return "not_set_up"
+    try:
+        response = httpx.post(
+            f"{config.SUPABASE_URL}/functions/v1/send-alert-email",
+            headers={"apikey": config.SUPABASE_SECRET_KEY},
+            json={"subject": subject, "html": html},
+            timeout=20,
+        )
+        return response.json().get("code", "failed")
+    except (httpx.HTTPError, ValueError):
+        return "failed"
+
+
+def build_html(review: dict, steps: list[dict], link: str) -> str:
+    outputs = {step["step"]: step["output"] for step in steps}
+    alert, analysis, plan = outputs["collector"], outputs["analyst"], outputs["actor"]
+    rows = {
+        "Severity": analysis["severity"],
+        "Asset": alert["asset"],
+        "Source": alert["source"],
+        "Time": alert["time"] or "not given",
+        "Why": f"{analysis['reason_facts']}\n{analysis['reason_policy']}",
+        "Next step": plan["next_step"],
+    }
+    # escape() stops text from an alert turning into links or code inside the email.
+    table = "".join(
+        f'<tr><td style="padding:8px 16px 8px 0;color:#5b6876;vertical-align:top">{name}</td>'
+        f'<td style="padding:8px 0">{escape(value).replace(chr(10), "<br>")}</td></tr>'
+        for name, value in rows.items()
+    )
+    return (
+        '<div style="font:16px/1.5 Arial,sans-serif;color:#1c2733;max-width:600px">'
+        f'<h1 style="font-size:22px">{escape(review["title"])}</h1>'
+        f'<table style="border-collapse:collapse">{table}</table>'
+        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#0b5cad;color:#ffffff;'
+        'padding:12px 20px;border-radius:6px;text-decoration:none">Review and ask questions</a></p>'
+        f'<p style="font-size:14px;color:#5b6876">This link works for {config.LINK_HOURS} hours. '
+        "Do not forward it: anyone with the link can see this alert.<br>"
+        "This is a demo with made-up data. Nothing has been changed on any system.</p></div>"
+    )

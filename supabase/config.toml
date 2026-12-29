@@ -1,2 +1,5 @@
 [functions.openai]
 verify_jwt = false # the function checks the Supabase secret key itself
+
+[functions.send-alert-email]
+verify_jwt = false # the function checks the Supabase secret key itself

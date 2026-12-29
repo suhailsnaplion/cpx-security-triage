@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Review alert</title>
+<style>
+  body { margin:0; background:#f5f7f9; color:#1c2733; font:16px/1.5 system-ui,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:18px; margin:0 0 8px; }
+  section { background:#fff; border:1px solid #dce2e8; border-radius:8px; padding:20px; margin-top:16px; }
+  dl { margin:0; } dt { font-size:14px; color:#5b6876; margin-top:10px; }
+  dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  ol { margin:0; padding-left:20px; } .muted { color:#5b6876; font-size:14px; }
+</style>
+</head>
+<body>
+<main id="main"><p>Loading…</p></main>
+<script>
+const ACTIONS = { escalate: "Escalate", suppress: "Suppress", ignore: "Ignore", prepare_fix: "Prepare fix" };
+const NAMES = { collector: "Collector", safety: "Safety check", analyst: "Analyst", actor: "Actor", judge: "Judge", finish: "Final decision" };
+const percent = value => `${Math.round(value * 100)}%`;
+const time = value => new Date(value).toLocaleString();
+
+// Text is always added as plain text, so an alert can never inject code.
+function el(tag, text, ...children) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.append(...children);
+  return node;
+}
+function section(title, pairs) {
+  const list = el("dl", "");
+  pairs.filter(([, value]) => value).forEach(([name, value]) => list.append(el("dt", name), el("dd", value)));
+  return el("section", "", el("h2", title), list);
+}
+function describe({ step, output, failure }) {
+  if (!output) return failure;
+  return {
+    collector: () => `read an alert from ${output.source}`,
+    safety: () => output.explanation,
+    analyst: () => `${output.severity}, rule ${output.policy_rule}, recommends ${ACTIONS[output.recommended_action]}`,
+    actor: () => `plans ${ACTIONS[output.action]}`,
+    judge: () => `${output.passed ? "approved" : "not approved"}, ${percent(output.confidence)} confident`,
+    finish: () => `${ACTIONS[output.action]}, ${output.status}`,
+  }[step]();
+}
+
+function draw(review) {
+  const steps = review.decision.steps;
+  const out = Object.fromEntries(steps.map(step => [step.step, step.output]));
+  const { collector: alert, analyst, actor, judge, finish } = out;
+  const trail = el("ol", "");
+  steps.forEach(step => trail.append(el("li", `${time(step.time)}  ${NAMES[step.step]}: ${describe(step)}`)));
+  review.events.forEach(event => trail.append(el("li", `${time(event.created_at)}  ${event.event}`)));
+  document.getElementById("main").replaceChildren(
+    el("h1", review.title), el("p", `Severity: ${review.severity}. ${ACTIONS[finish.action]}, ${finish.status}.`),
+    section("The alert", [["Asset", alert.asset], ["Source", alert.source], ["Time", alert.time || "not given"],
+      ["Alert text", alert.raw_text],
+      ["Other fields", Object.entries(alert.extracted).map(([name, value]) => `${name}: ${value ?? "not given"}`).join("\n")]]),
+    section("Why it was rated this way", [["Facts", analyst.reason_facts], ["Policy", analyst.reason_policy],
+      ["Rule and confidence", `${analyst.policy_rule}, ${percent(analyst.confidence)}`]]),
+    section("What to do", [["Next step", actor.next_step], ["Suggested fix (not applied)", actor.suggested_fix]]),
+    judge ? section("Judge's check", [["Verdict", `${judge.passed ? "Approved" : "Not approved"}, ${percent(judge.confidence)} confident`],
+      ["Why", judge.summary], ["Policy rule it used", judge.policy_text]]) : "",
+    el("section", "", el("h2", "Audit trail"), trail));
+}
+
+fetch(`/api${location.pathname}`).then(async response => {
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.detail);
+  draw(body);
+}).catch(error => {
+  document.getElementById("main").replaceChildren(el("h1", "This alert can't be shown"), el("p", error.message));
+});
+</script>
+</body>
+</html>

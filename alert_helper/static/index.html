@@ -98,6 +98,7 @@
         </select>
       </label>
       <label><input id="plant" type="checkbox"> Test the judge: make the Analyst's first answer wrong on purpose</label>
+      <label><input id="email" type="checkbox"> Email the security team about high severity alerts (not in test mode)</label>
     </div>
   </section>
   <p id="message" role="status"></p>
@@ -221,7 +222,13 @@ function finalCell(item) {
   if (item.error) return el("td", { className: "failed", textContent: item.error });
   if (!out) return el("td", { className: "waiting", textContent: "Waiting" });
   return el("td", {}, el("strong", { textContent: ACTION_NAMES[out.action] }),
-    muted(out.status + (out.corrected ? ", corrected" : "")));
+    muted(out.status + (out.corrected ? ", corrected" : "")), ...(item.email ? [emailNote(item.email)] : []));
+}
+
+function emailNote(email) {
+  const note = muted(email.message);
+  if (email.link) note.append(". ", el("a", { href: email.link, target: "_blank", rel: "noopener", textContent: "Open the review page" }));
+  return note;
 }
 
 function facts(title, event, pairs) {
@@ -330,6 +337,8 @@ function receive(item, line) {
   if (event.error) {
     if (event.stop_all) { stopped = true; show(event.error, true); }
     fail(item, event.error);
+  } else if (event.step === "email") {
+    item.email = event.output;
   } else {
     item.events.push(event);
     if (event.step === "finish") { item.working = null; item.over = true; }
@@ -388,7 +397,7 @@ async function start(filename, content) {
     items.forEach(drawRow);
     show(`Processing ${countAlerts(items.length)}, up to ${info.parallel} at the same time. Click a row for details.`);
 
-    const options = { trust: Number($("trust").value), plant_mistake: $("plant").checked };
+    const options = { trust: Number($("trust").value), plant_mistake: $("plant").checked, email: $("email").checked };
     const queue = [...items];
     const worker = async () => { while (queue.length && !stopped) await triage(queue.shift(), options); };
     await Promise.all(Array.from({ length: info.parallel }, worker));
@@ -398,8 +407,9 @@ async function start(filename, content) {
     const human = finals.filter(out => out.status === "waiting for human").length;
     const corrected = finals.filter(out => out.corrected).length;
     const failed = items.length - finals.length;
+    const emails = items.filter(item => item.email?.sent).length;
     show(`Finished ${countAlerts(items.length)}: ${human} waiting for a human, ${finals.length - human} handled automatically, ` +
-      `${corrected} corrected after the judge's feedback` + (failed ? `, ${failed} failed and need a human.` : "."));
+      `${corrected} corrected after the judge's feedback` + (emails ? `, ${emails} emails sent` : "") + (failed ? `, ${failed} failed and need a human.` : "."));
   } catch {
     show("Could not reach the server. Is it still running?", true);
   } finally {
@@ -408,7 +418,7 @@ async function start(filename, content) {
 }
 
 function setBusy(busy) {
-  $("sample").disabled = $("file").disabled = $("trust").disabled = $("plant").disabled = busy;
+  $("sample").disabled = $("file").disabled = $("trust").disabled = $("plant").disabled = $("email").disabled = busy;
   $("choose").classList.toggle("off", busy);
 }
 

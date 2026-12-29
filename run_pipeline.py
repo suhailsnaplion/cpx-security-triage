@@ -5,6 +5,7 @@ python run_pipeline.py my_alerts.csv        another file, CSV or JSON
 python run_pipeline.py --limit 5            only the first 5
 python run_pipeline.py --id A013            one alert, with full details
 python run_pipeline.py --trust 0            set the trust dial (0, 1 or 2)
+python run_pipeline.py --id A013 --email    also email the team about real threats
 """
 
 import argparse
@@ -59,6 +60,7 @@ def main():
     parser.add_argument("--limit", type=int)
     parser.add_argument("--id")
     parser.add_argument("--trust", type=int, choices=[0, 1, 2], default=config.AUTONOMY_LEVEL)
+    parser.add_argument("--email", action="store_true")
     args = parser.parse_args()
 
     if not config.AI_READY:
@@ -76,7 +78,7 @@ def main():
     print(ROW.format("ID", "ASSET", "SEVERITY", "RULE", "PLAN", "JUDGE", "FINAL", "STATUS"))
     for raw in alerts[: args.limit]:
         steps = {}
-        for event in runner.triage(raw, args.trust):
+        for event in runner.triage(raw, args.trust, email=args.email):
             if event.get("stop_all"):
                 sys.exit(f"\nStopped at {raw.id}. {event['error']}")
             if "error" in event:
@@ -86,6 +88,8 @@ def main():
         if "finish" in steps:
             outcomes.append(steps["finish"])
             print_row(raw.id, steps)
+            if "email" in steps:
+                print(f"        {steps['email']['message']} {steps['email']['link']}")
             if args.id:
                 print_details(steps)
 

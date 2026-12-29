@@ -8,15 +8,16 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from alert_helper import config, policy, runner
+from alert_helper import config, links, policy, reviews, runner
 from alert_helper.adapters import UploadError, check_size, parse_alerts
 from alert_helper.schemas import RawAlert
 
-PAGE = Path(__file__).parent / "static" / "index.html"
+STATIC = Path(__file__).parent / "static"
+PRIVATE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
 app = FastAPI(title="alert-helper", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -25,12 +26,31 @@ class TriageRequest(BaseModel):
     alert: RawAlert
     trust: int = Field(default=config.AUTONOMY_LEVEL, ge=0, le=2)
     plant_mistake: bool = False
+    email: bool = False
     run_id: str = Field(default="web", pattern=r"^[\w-]{1,40}$")
 
 
 @app.get("/")
 def page():
-    return FileResponse(PAGE)
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/review/{token}")
+def review_page(token: str):
+    """The page behind the link in the email. It loads its data from the address below."""
+    return FileResponse(STATIC / "review.html", headers=PRIVATE)
+
+
+@app.get("/api/review/{token}")
+def review_data(token: str, response: Response):
+    response.headers.update(PRIVATE)
+    review_id = links.read_token(token)
+    if not review_id:
+        raise HTTPException(403, "This link has expired or is not valid.")
+    review = reviews.load(review_id)
+    if not review:
+        raise HTTPException(404, "This alert was not found.")
+    return review
 
 
 @app.get("/sample.csv")
@@ -84,6 +104,8 @@ def triage(request: TriageRequest):
         }
         missing = " and ".join(name for name, value in needed.items() if not value)
         raise HTTPException(503, f"The AI connection is not set up yet. Missing: {missing}.")
-    events = runner.triage(request.alert, request.trust, request.plant_mistake, request.run_id)
+    events = runner.triage(
+        request.alert, request.trust, request.plant_mistake, request.run_id, request.email
+    )
     lines = (json.dumps(event) + "\n" for event in events)
     return StreamingResponse(lines, media_type="application/x-ndjson")

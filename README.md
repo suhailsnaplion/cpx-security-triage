@@ -31,6 +31,15 @@ Each agent has its own prompt, typed input and output, and its own memory table.
 - Every step is written to an audit log that the app can add to but not change.
 - A daily limit on AI calls protects the budget.
 
+## Email
+
+When a high severity alert is escalated and email is switched on, the alert is saved and an email
+goes out through Resend. Its link is signed, random and works for 24 hours. If email is not set up,
+the page shows the link instead, and on your own computer the email is written to `outbox/`.
+
+Set these as Edge Function secrets in Supabase: `RESEND_API_KEY` and `ALERT_EMAIL_TO`.
+Optional: `ALERT_EMAIL_FROM` (needs a domain verified in Resend) and `DAILY_EMAIL_LIMIT` (default 20).
+
 ## Setup on your own computer
 
 Needs Python 3.11 or newer.
