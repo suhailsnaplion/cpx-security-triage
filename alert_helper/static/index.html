@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>alert-helper</title>
+<style>
+  :root { --ink:#1c2733; --muted:#5b6876; --line:#dce2e8; --page:#f5f7f9; --accent:#0b5cad;
+          --high:#b3261e; --medium:#8f5600; --low:#2f6484; --harmless:#3c6e47; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui,sans-serif; }
+  main { max-width:1160px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:28px; margin:0; }
+  h2 { font-size:18px; margin:0; }
+  p { margin:4px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:20px; }
+  #upload { margin:24px 0; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  #upload.over { border-color:var(--accent); background:#eef5fc; }
+  #upload div { flex:1 1 320px; }
+  button, .button { font:inherit; padding:9px 16px; border-radius:6px; cursor:pointer;
+    border:1px solid var(--accent); background:#fff; color:var(--accent); }
+  .button.main { background:var(--accent); color:#fff; }
+  button:disabled, .button.off { opacity:.5; pointer-events:none; }
+  :focus-visible, input:focus-visible + .button { outline:3px solid #7db4ea; outline-offset:2px; }
+  .hidden-input { position:absolute; opacity:0; width:1px; height:1px; }
+  #message { min-height:24px; margin:12px 0; }
+  #message.bad { color:var(--high); font-weight:600; }
+  #agents { display:grid; grid-template-columns:1fr 28px 1fr 28px 1fr; align-items:stretch; }
+  .arrow { align-self:center; text-align:center; color:var(--muted); font-size:22px; }
+  .count { font-size:26px; font-weight:650; margin-top:12px; font-variant-numeric:tabular-nums; }
+  .tally { font-size:14px; min-height:42px; }
+  .scroll { overflow-x:auto; margin-top:24px; padding:0; }
+  table { width:100%; border-collapse:collapse; min-width:860px; table-layout:fixed; }
+  th:first-child { width:120px; } th:last-child { width:90px; }
+  td { overflow-wrap:anywhere; }
+  th { text-align:left; font-size:14px; color:var(--muted); font-weight:600; }
+  th, td { padding:10px 14px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr.row { cursor:pointer; }
+  tr.row:hover { background:#f8fafc; }
+  td button { border:0; padding:0; background:none; font-weight:600; text-align:left; }
+  .waiting { color:#8a96a3; }
+  .working { color:var(--accent); }
+  .high { color:var(--high); font-weight:650; } .medium { color:var(--medium); font-weight:650; }
+  .low { color:var(--low); font-weight:650; } .harmless { color:var(--harmless); font-weight:650; }
+  .failed { color:var(--high); }
+  .details { background:#f8fafc; }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; }
+  .steps h3 { font-size:15px; margin:0 0 2px; }
+  dl { margin:10px 0 0; } dt { font-size:13px; color:var(--muted); margin-top:8px; }
+  dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:15px; }
+  @media (max-width:760px) {
+    #agents, .steps { grid-template-columns:1fr; }
+    .steps { max-width:calc(100vw - 70px); }
+    .arrow { transform:rotate(90deg); padding:4px; }
+    .tally { min-height:0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>alert-helper</h1>
+  <p>Upload security alerts and watch three AI agents sort them, using a company policy.</p>
+
+  <section id="upload" class="panel">
+    <div>
+      <h2>Upload alerts</h2>
+      <p class="muted">CSV or JSON, any column names. Use made-up data only: the text is sent to OpenAI.</p>
+    </div>
+    <input id="file" class="hidden-input" type="file" accept=".csv,.json">
+    <label id="choose" for="file" class="button main">Choose a file</label>
+    <button id="sample">Try the sample</button>
+    <a href="/sample.csv">Download the sample</a>
+  </section>
+  <p id="message" role="status"></p>
+
+  <section id="agents" aria-label="How the agents work together"></section>
+
+  <section id="results" class="panel scroll" hidden>
+    <table>
+      <thead><tr><th>Alert</th><th>1. Collector</th><th>2. Analyst</th><th>3. Actor</th><th>Time</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const AGENTS = {
+  collector: { name: "1. Collector", job: "Puts every alert into the same shape. Read only." },
+  analyst: { name: "2. Analyst", job: "Checks the alert against the company policy. Read only." },
+  actor: { name: "3. Actor", job: "Carries out the action. All actions are simulated." },
+};
+const ORDER = Object.keys(AGENTS);
+const ACTION_NAMES = { escalate: "Escalate", suppress: "Suppress", ignore: "Ignore", prepare_fix: "Prepare fix" };
+const countAlerts = count => `${count} ${count === 1 ? "alert" : "alerts"}`;
+const $ = id => document.getElementById(id);
+let items = [];
+let stopped = false;
+
+// Builds page elements. Text is always added as plain text, so an alert can never inject code.
+function el(tag, options = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), options);
+  node.append(...children);
+  return node;
+}
+
+function show(text, bad = false) {
+  $("message").textContent = text;
+  $("message").className = bad ? "bad" : "";
+}
+
+function tally(values) {
+  const counts = {};
+  values.forEach(value => counts[value] = (counts[value] || 0) + 1);
+  return Object.entries(counts).map(([name, count]) => `${count} ${name}`).join(", ");
+}
+
+function drawAgents() {
+  const parts = ORDER.map(agent => {
+    const done = items.filter(item => item.steps[agent]).map(item => item.steps[agent]);
+    const working = items.filter(item => item.working === agent).length;
+    const summary = {
+      collector: () => `${new Set(done.map(step => step.output.source)).size} sources, ` +
+        `${done.filter(step => step.tokens_in === 0).length} mapped from memory`,
+      analyst: () => tally(["high", "medium", "low", "harmless"].flatMap(level =>
+        done.filter(step => step.output.severity === level).map(() => level))),
+      actor: () => tally(done.map(step => ACTION_NAMES[step.output.action].toLowerCase())),
+    }[agent];
+    return el("div", { className: "panel" },
+      el("h2", { textContent: AGENTS[agent].name }),
+      el("p", { className: "muted", textContent: AGENTS[agent].job }),
+      el("div", { className: "count", textContent: `${done.length} of ${items.length}` }),
+      el("p", { className: working ? "working" : "muted",
+        textContent: working ? `Working on ${working} now` : "Idle" }),
+      el("p", { className: "tally", textContent: done.length ? summary() : "" }));
+  });
+  const arrow = () => el("div", { className: "arrow", textContent: "→", ariaHidden: "true" });
+  $("agents").replaceChildren(parts[0], arrow(), parts[1], arrow(), parts[2]);
+}
+
+function cell(item, agent) {
+  const step = item.steps[agent];
+  if (!step) {
+    if (item.working === agent) return el("td", { className: "working", textContent: "Working…" });
+    if (item.error && item.failedAt === agent) return el("td", { className: "failed", textContent: item.error });
+    return el("td", { className: "waiting", textContent: item.error ? "Not reached" : "Waiting" });
+  }
+  const out = step.output;
+  if (agent === "collector") return el("td", {}, out.asset, el("div", { className: "muted", textContent: out.source }));
+  if (agent === "analyst") return el("td", {},
+    el("span", { className: out.severity, textContent: out.severity }),
+    el("div", { className: "muted", textContent:
+      `Rule ${out.policy_rule}, ${out.unsure ? "unsure" : Math.round(out.confidence * 100) + "% confident"}` }));
+  return el("td", {}, ACTION_NAMES[out.action], el("div", { className: "muted", textContent: out.status }));
+}
+
+function seconds(item) {
+  const total = Object.values(item.steps).reduce((sum, step) => sum + step.seconds, 0);
+  return total ? `${total.toFixed(1)} s` : "";
+}
+
+function block(agent, item, fields) {
+  const step = item.steps[agent];
+  const box = el("div", {}, el("h3", { textContent: AGENTS[agent].name }));
+  if (!step) { box.append(el("p", { className: "muted", textContent: item.error || "No output yet." })); return box; }
+  const list = el("dl");
+  fields(step.output).filter(([, value]) => value).forEach(([name, value]) =>
+    list.append(el("dt", { textContent: name }), el("dd", { textContent: value })));
+  box.append(el("p", { className: "muted", textContent:
+    `${step.seconds} s, ${step.tokens_in + step.tokens_out} tokens` }), list);
+  return box;
+}
+
+function drawDetails(item) {
+  const text = value => Array.isArray(value) ? value.join(", ") : String(value ?? "not given");
+  const analyst = item.steps.analyst?.output;
+  const td = el("td", { colSpan: 5 }, el("div", { className: "steps" },
+    block("collector", item, out => [
+      ["Received", `${Object.keys(item.raw.payload).length} fields from ${out.source}`],
+      ["Asset", out.asset],
+      ["Time", out.time || "unclear or missing"],
+      ["Alert text (passed on as data)", out.raw_text],
+      ["Other fields", Object.entries(out.extracted).map(([k, v]) => `${k}: ${text(v)}`).join("\n")]]),
+    block("analyst", item, out => [
+      ["Received", "The Collector's output and the company policy"],
+      ["Severity", out.severity],
+      ["Recommends", ACTION_NAMES[out.recommended_action]],
+      ["Reason", `${out.reason_facts}\n${out.reason_policy}`],
+      ["Policy rule", out.policy_rule],
+      ["Confidence", `${Math.round(out.confidence * 100)}%${out.unsure ? " (unsure, so a human decides)" : ""}`]]),
+    block("actor", item, out => [
+      ["Received", "The Collector's and the Analyst's output"],
+      ["Action", `${ACTION_NAMES[out.action]}, ${out.status}`],
+      ["Why", out.explanation],
+      ["Changed the Analyst's advice", analyst && analyst.recommended_action !== out.action
+        ? `Yes: from ${ACTION_NAMES[analyst.recommended_action]} to ${ACTION_NAMES[out.action]}` : "No"],
+      ["Next step", out.next_step],
+      ["Suggested fix (not applied)", out.suggested_fix]])));
+  item.detailsRow.replaceChildren(td);
+}
+
+function drawRow(item) {
+  const toggle = el("button", { textContent: item.raw.id, ariaExpanded: String(!item.detailsRow.hidden) });
+  item.row.replaceChildren(el("td", {}, toggle), ...ORDER.map(agent => cell(item, agent)),
+    el("td", { className: "muted", textContent: seconds(item) }));
+  drawDetails(item);
+  drawAgents();
+}
+
+function addItem(raw) {
+  const item = { raw, steps: {}, working: null, error: null };
+  item.row = el("tr", { className: "row" });
+  item.detailsRow = el("tr", { className: "details", hidden: true });
+  item.row.onclick = () => {
+    item.detailsRow.hidden = !item.detailsRow.hidden;
+    item.row.querySelector("button").ariaExpanded = String(!item.detailsRow.hidden);
+  };
+  $("rows").append(item.row, item.detailsRow);
+  return item;
+}
+
+function fail(item, message) {
+  item.failedAt = item.working;
+  item.error = message;
+  item.working = null;
+}
+
+function receive(item, line) {
+  const data = JSON.parse(line);
+  if (data.error) {
+    if (data.stop_all) { stopped = true; show(data.error, true); }
+    fail(item, data.error);
+  } else {
+    item.steps[data.agent] = data;
+    item.working = ORDER[ORDER.indexOf(data.agent) + 1] || null;
+  }
+  drawRow(item);
+}
+
+async function errorText(response) {
+  const body = await response.json().catch(() => ({}));
+  return typeof body.detail === "string" ? body.detail : "Something went wrong. Please try again.";
+}
+
+async function triage(item) {
+  item.working = "collector";
+  drawRow(item);
+  try {
+    const response = await fetch("/api/triage", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.raw) });
+    if (!response.ok) {
+      const message = await errorText(response);
+      if (response.status === 503) { stopped = true; show(message, true); }
+      throw new Error(message);
+    }
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let waiting = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (waiting + value).split("\n");
+      waiting = lines.pop();
+      lines.forEach(line => receive(item, line));
+    }
+    if (item.working) throw new Error("The connection ended early. This alert needs a human.");
+  } catch (error) {
+    fail(item, error instanceof TypeError ? "Could not reach the server." : error.message);
+    drawRow(item);
+  }
+}
+
+async function start(filename, content) {
+  setBusy(true);
+  show("Reading the file…");
+  try {
+    const response = await fetch(`/api/parse?filename=${encodeURIComponent(filename)}`, { method: "POST", body: content });
+    if (!response.ok) return show(await errorText(response), true);
+    const { alerts, parallel } = await response.json();
+    stopped = false;
+    $("rows").replaceChildren();
+    $("results").hidden = false;
+    items = alerts.map(addItem);
+    items.forEach(drawRow);
+    show(`Processing ${countAlerts(items.length)}, up to ${parallel} at the same time. Click a row for details.`);
+
+    const queue = [...items];
+    const worker = async () => { while (queue.length && !stopped) await triage(queue.shift()); };
+    await Promise.all(Array.from({ length: parallel }, worker));
+
+    if (stopped) return;
+    const failed = items.filter(item => item.error).length;
+    const human = items.filter(item => item.steps.actor?.output.status === "waiting for human").length;
+    show(`Finished ${countAlerts(items.length)}: ${human} waiting for a human, ` +
+      `${items.length - human - failed} handled automatically` + (failed ? `, ${failed} failed and need a human.` : "."));
+  } catch {
+    show("Could not reach the server. Is it still running?", true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function setBusy(busy) {
+  $("sample").disabled = $("file").disabled = busy;
+  $("choose").classList.toggle("off", busy);
+}
+
+$("file").onchange = event => {
+  const file = event.target.files[0];
+  if (file) start(file.name, file);
+  event.target.value = "";
+};
+$("sample").onclick = async () => start("sample_alerts.csv", await (await fetch("/sample.csv")).blob());
+$("upload").ondragover = event => { event.preventDefault(); $("upload").classList.add("over"); };
+$("upload").ondragleave = () => $("upload").classList.remove("over");
+$("upload").ondrop = event => {
+  event.preventDefault();
+  $("upload").classList.remove("over");
+  const file = event.dataTransfer.files[0];
+  if (file && !$("file").disabled) start(file.name, file);
+};
+drawAgents();
+</script>
+</body>
+</html>

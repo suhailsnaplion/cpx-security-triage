@@ -1,0 +1,55 @@
+"""All settings in one place. Secrets come from the .env file, never from here."""
+
+import os
+import tempfile
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_DIR / ".env")
+
+# --- Models -----------------------------------------------------------------
+# The judge uses a different, stronger model so it does not share the agents' blind spots.
+AGENT_MODEL = "gpt-6-luna"
+JUDGE_MODEL = "gpt-6.1-terra"
+
+# US dollars per 1 million tokens, used only to estimate cost.
+# From a web search in December 2026. Check against OpenAI's pricing page before quoting costs.
+PRICES = {
+    "gpt-6-luna": {"input": 0.10, "output": 0.50},
+    "gpt-6.1-terra": {"input": 1.00, "output": 5.00},
+}
+
+# --- Trust dial ---------------------------------------------------------------
+# 0 = recommend only, 1 = auto handle low risk, 2 = more freedom
+AUTONOMY_LEVEL = 1
+
+# Below this confidence (0 to 1) the analyst says "unsure" and a human decides.
+CONFIDENCE_THRESHOLD = 0.7
+
+# Suppress and ignore happen without a human only at or above this confidence.
+AUTO_HANDLE_CONFIDENCE = 0.8
+
+# --- Allowed values -----------------------------------------------------------
+SEVERITIES = ["high", "medium", "low", "harmless"]
+ACTIONS = ["escalate", "suppress", "ignore", "prepare_fix"]
+
+# --- Uploads ------------------------------------------------------------------
+MAX_UPLOAD_BYTES = 1_000_000
+MAX_ALERTS_PER_UPLOAD = 60
+MAX_ALERT_CHARACTERS = 5_000
+PARALLEL_ALERTS = 4  # how many alerts the web page sends through the agents at once
+
+# --- Files --------------------------------------------------------------------
+ALERTS_FILE = PROJECT_DIR / "data" / "alerts.json"
+SAMPLE_CSV = PROJECT_DIR / "data" / "sample_alerts.csv"
+LABELS_FILE = PROJECT_DIR / "data" / "labels.json"
+POLICY_FILE = PROJECT_DIR / "data" / "policy.txt"
+STORAGE_DIR = PROJECT_DIR / "storage"  # created while running, never committed
+if os.getenv("VERCEL"):
+    # Vercel only allows writing to its temporary folder, which is wiped regularly.
+    STORAGE_DIR = Path(tempfile.gettempdir()) / "alert-helper"
+
+# --- Secrets (read from .env, never printed) -------------------------------------
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")

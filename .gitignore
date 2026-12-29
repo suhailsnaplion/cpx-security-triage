@@ -1,0 +1,18 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Files the app creates while running
+storage/
+outbox/
+.DS_Store
+
+# Vercel
+.vercel/
