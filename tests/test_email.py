@@ -51,4 +51,4 @@ def test_alert_text_cannot_add_code_to_the_email(fake_ai, tmp_path, monkeypatch)
     monkeypatch.setitem(ALERTS, "A001", ALERTS["A001"].model_copy(deep=True))
     ALERTS["A001"].payload["hostname"] = "<img src=x>"
     _, outbox = run(fake_ai, tmp_path, monkeypatch, "A001", "high", "escalate")
-    assert "<img" not in outbox[0].read_text("utf-8")
+    assert "<img src=x" not in outbox[0].read_text("utf-8")

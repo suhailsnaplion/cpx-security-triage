@@ -50,8 +50,8 @@ replaced with "I'm not sure, please check with your security team."
 
 ## Branding
 
-Colours are at the top of `alert_helper/static/cpx.css`. The CPX wordmark is text, set in `drawFrame` in
-`alert_helper/static/common.js`. Replace it there with the official logo file.
+The colours are at the top of `alert_helper/static/cpx.css`, taken from the official CPX logo. The logo files
+are `logo.svg`, `icon.svg` and `logo-email.png` in `alert_helper/static`.
 
 ## Setup on your own computer
 

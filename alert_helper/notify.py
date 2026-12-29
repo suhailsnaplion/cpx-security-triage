@@ -78,11 +78,12 @@ def build_html(review: dict, steps: list[dict], link: str) -> str:
     )
     return (
         '<div style="font:16px/1.5 Arial,sans-serif;color:#1c2733;max-width:600px">'
-        '<p style="font-size:28px;font-weight:800;color:#d9500b;margin:0">CPX</p>'
-        '<p style="font-size:14px;color:#5b6876;margin:0">Alert Triage</p>'
+        f'<img src="{config.BASE_URL}/assets/logo-email.png" alt="CPX" width="140" height="70" '
+        'style="display:block;background:#221e41;color:#ffffff;border-radius:8px">'
+        '<p style="font-size:14px;color:#5b6876;margin:8px 0 0">Alert Triage</p>'
         f'<h1 style="font-size:22px">{escape(review["title"])}</h1>'
         f'<table style="border-collapse:collapse">{table}</table>'
-        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#ff6b1a;color:#1c0d02;font-weight:bold;'
+        f'<p style="margin:24px 0"><a href="{escape(link)}" style="background:#4eed77;color:#0c2414;font-weight:bold;'
         'padding:12px 20px;border-radius:6px;text-decoration:none">Review and ask questions</a></p>'
         f'<p style="font-size:14px;color:#5b6876">This link works for {config.LINK_HOURS} hours. '
         "Do not forward it: anyone with the link can see this alert.<br>"
