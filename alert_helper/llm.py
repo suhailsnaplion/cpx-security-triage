@@ -11,6 +11,7 @@ from openai import (
     PermissionDeniedError,
     RateLimitError,
 )
+from openai.lib._parsing._responses import type_to_text_format_param
 
 from alert_helper import config
 
@@ -36,22 +37,47 @@ def check_model(model):
     get_client().models.retrieve(model, extra_headers=EXTRA_HEADERS)
 
 
-def ask(model, system_prompt, data, answer_type):
-    """Send instructions and data separately. Return (filled in answer_type, tokens used)."""
-    response = get_client().responses.parse(
+def call_model(model, system_prompt, data, answer_type):
+    """Send instructions and data separately. Return (raw answer text, tokens used)."""
+    response = get_client().responses.create(
         model=model,
         instructions=system_prompt,
         input=data,
-        text_format=answer_type,
+        text={"format": type_to_text_format_param(answer_type)},
         extra_headers=EXTRA_HEADERS,
     )
-    if response.output_parsed is None:
-        raise ValueError("The model did not return a usable answer.")
-    tokens = {"input": response.usage.input_tokens, "output": response.usage.output_tokens}
-    return response.output_parsed, tokens
+    return response.output_text, response.usage.input_tokens, response.usage.output_tokens
 
 
-NO_TOKENS = {"input": 0, "output": 0}
+class InvalidAnswer(Exception):
+    """The model gave an unusable answer twice. A human must take over."""
+
+    def __init__(self, tokens):
+        super().__init__("The model gave an invalid answer twice.")
+        self.tokens = tokens
+
+
+def ask(model, system_prompt, data, answer_type, check=None):
+    """Return (filled in answer_type, tokens used). A bad answer is retried once.
+
+    check is an optional extra test that raises ValueError if the answer makes no sense.
+    """
+    tokens = {"model": model, "tokens_in": 0, "tokens_out": 0}
+    for _attempt in range(2):
+        text, tokens_in, tokens_out = call_model(model, system_prompt, data, answer_type)
+        tokens["tokens_in"] += tokens_in
+        tokens["tokens_out"] += tokens_out
+        try:
+            answer = answer_type.model_validate_json(text)
+            if check:
+                check(answer)
+            return answer, tokens
+        except ValueError:  # includes Pydantic's ValidationError
+            continue
+    raise InvalidAnswer(tokens)
+
+
+NO_TOKENS = {"model": "", "tokens_in": 0, "tokens_out": 0}
 
 # These would fail for every alert, so stop and explain instead of carrying on.
 # First the codes our own Supabase function sends, then OpenAI's errors.

@@ -2,7 +2,7 @@
 // Only our own server can call it, using the Supabase secret key.
 // The OpenAI key never leaves Supabase.
 
-const DEFAULT_DAILY_LIMIT = 1000; // AI calls per day. One alert uses 1 to 3 calls.
+const DEFAULT_DAILY_LIMIT = 1000; // AI calls per day. One alert uses 2 to 7 calls.
 
 function refuse(status: number, code: string, message: string) {
   return Response.json(

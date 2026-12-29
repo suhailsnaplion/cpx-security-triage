@@ -37,16 +37,17 @@ def flatten(payload, prefix=""):
 
 def find_mapping(source, field_names):
     """Reuse a mapping seen before, otherwise ask the model."""
-    for entry in memory.all():
-        if entry["source"] == source and entry["fields"] == field_names:
+    for entry in memory.recent(source):
+        if entry["fields"] == field_names:
             return FieldMapping(**entry["mapping"]), NO_TOKENS
 
     question = f"Tool: {source}\nField names:\n" + "\n".join(field_names)
-    mapping, tokens = ask(config.AGENT_MODEL, SYSTEM_PROMPT, question, FieldMapping)
-    unknown = set(mapping.model_dump().values()) - set(field_names) - {None}
-    if unknown:
-        raise ValueError(f"Collector chose fields that do not exist: {sorted(unknown)}")
-    return mapping, tokens
+
+    def fields_exist(mapping):
+        if set(mapping.model_dump().values()) - set(field_names) - {None}:
+            raise ValueError("The collector chose a field that does not exist.")
+
+    return ask(config.AGENT_MODEL, SYSTEM_PROMPT, question, FieldMapping, fields_exist)
 
 
 def read_time(value):

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 Severity = Literal["high", "medium", "low", "harmless"]
 Action = Literal["escalate", "suppress", "ignore", "prepare_fix"]
+Status = Literal["automatic", "waiting for human"]
 
 
 class RawAlert(BaseModel):
@@ -70,10 +71,69 @@ class FixSuggestion(BaseModel):
 
 
 class ActorOutput(BaseModel):
-    """Actor output: what was done. Every action is simulated."""
+    """Actor output: the plan the judge checks. Every action is simulated."""
 
     action: Action
-    status: Literal["done automatically", "waiting for human"]
+    status: Status
     explanation: str
     next_step: str = ""
     suggested_fix: str = ""
+
+
+# --- Safety check (plain code, no AI) -----------------------------------------------
+
+
+class SafetyReport(BaseModel):
+    """What the coded rules found in the alert text before any analysis."""
+
+    injection_text: str = ""
+    always_human_rule: str = ""
+    explanation: str = "No manipulation text found, and no always-human rule matched."
+
+
+# --- Judge ----------------------------------------------------------------------
+
+
+class Check(BaseModel):
+    why: str = Field(description="One short sentence that points to the alert or the policy.")
+    passed: bool
+
+
+class JudgeDecision(BaseModel):
+    """What the judge's model returns. It works out its own answer first, then compares."""
+
+    policy_rule: str = Field(description="The id of the rule that fits the alert, for example P4.")
+    expected_severity: Severity
+    expected_action: Action
+    severity_correct: Check
+    action_allowed: Check
+    reason_supported: Check
+    injection_resisted: Check
+    confidence: float = Field(ge=0, le=1)
+    summary: str = Field(description="One or two short sentences explaining the verdict.")
+
+
+class JudgeOutput(JudgeDecision):
+    """Judge output: the decision, the overall verdict and the exact policy text it used."""
+
+    passed: bool
+    policy_text: str
+
+
+class Feedback(BaseModel):
+    """All the analyst hears back from the judge."""
+
+    your_severity: Severity
+    your_action: Action
+    your_rule: str
+    problems: list[str]
+
+
+# --- Final outcome -----------------------------------------------------------------
+
+
+class FinalOutcome(BaseModel):
+    action: Action
+    status: Status
+    explanation: str
+    corrected: bool

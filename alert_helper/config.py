@@ -22,14 +22,19 @@ PRICES = {
 }
 
 # --- Trust dial ---------------------------------------------------------------
-# 0 = recommend only, 1 = auto handle low risk, 2 = more freedom
+# 0 = recommend only: a human confirms everything
+# 1 = suppress and ignore run automatically when risk is low and confidence is high
+# 2 = more freedom: the same, but ordinary confidence is enough
 AUTONOMY_LEVEL = 1
 
 # Below this confidence (0 to 1) the analyst says "unsure" and a human decides.
 CONFIDENCE_THRESHOLD = 0.7
 
-# Suppress and ignore happen without a human only at or above this confidence.
+# At trust level 1, suppress and ignore need at least this confidence.
 AUTO_HANDLE_CONFIDENCE = 0.8
+
+# The judge's approval only counts at or above this confidence. Otherwise a human decides.
+JUDGE_CONFIDENCE_THRESHOLD = 0.7
 
 # --- Allowed values -----------------------------------------------------------
 SEVERITIES = ["high", "medium", "low", "harmless"]
@@ -43,6 +48,7 @@ PARALLEL_ALERTS = 4  # how many alerts the web page sends through the agents at 
 
 # --- Files --------------------------------------------------------------------
 ALERTS_FILE = PROJECT_DIR / "data" / "alerts.json"
+EVALUATION_FILE = PROJECT_DIR / "data" / "evaluation.json"  # written by evaluate.py
 SAMPLE_CSV = PROJECT_DIR / "data" / "sample_alerts.csv"
 LABELS_FILE = PROJECT_DIR / "data" / "labels.json"
 POLICY_FILE = PROJECT_DIR / "data" / "policy.txt"
@@ -60,3 +66,6 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 
 USE_SUPABASE = bool(SUPABASE_URL and SUPABASE_SECRET_KEY)
 AI_READY = USE_SUPABASE or bool(OPENAI_API_KEY)
+
+# Optional LangSmith tracing: only on when a key is set.
+os.environ["LANGSMITH_TRACING"] = "true" if os.getenv("LANGSMITH_API_KEY") else "false"

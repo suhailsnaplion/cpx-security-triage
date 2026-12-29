@@ -1,52 +1,56 @@
-"""Run the three agents on a file of alerts and print a table.
+"""Run alerts through the agents and the judge, and print a table.
 
 python run_pipeline.py                      all alerts in data/alerts.json
 python run_pipeline.py my_alerts.csv        another file, CSV or JSON
 python run_pipeline.py --limit 5            only the first 5
 python run_pipeline.py --id A013            one alert, with full details
-python run_pipeline.py --fresh              forget what the collector and analyst learned before
+python run_pipeline.py --trust 0            set the trust dial (0, 1 or 2)
 """
 
 import argparse
-import json
 import sys
 from collections import Counter
 
-from alert_helper import config
+from alert_helper import config, runner
 from alert_helper.adapters import FileSource, UploadError
-from alert_helper.agents import analyst, collector
-from alert_helper.llm import explain_setup_error
-from alert_helper.pipeline import build_pipeline
 
-ROW = "{:<6}{:<21}{:<32}{:<10}{:<6}{:<6}{:<13}{}"
+ROW = "{:<8}{:<30}{:<10}{:<6}{:<13}{:<19}{:<13}{}"
 
 
-def print_row(state):
-    alert, analysis, result = state["alert"], state["analysis"], state["result"]
+def print_row(alert_id, steps):
+    """steps holds the latest output of each step."""
+    analysis, plan, verdict = (steps.get(name) or {} for name in ("analyst", "actor", "judge"))
+    judged = "no verdict"
+    if verdict:
+        judged = f"{'approved' if verdict['passed'] else 'rejected'} ({verdict['confidence']:.2f})"
+    final = steps["finish"]
     print(
         ROW.format(
-            alert.id,
-            alert.source,
-            alert.asset[:30],
-            analysis.severity,
-            analysis.policy_rule,
-            f"{analysis.confidence:.2f}",
-            result.action,
-            result.status,
+            alert_id[:7],
+            ((steps.get("collector") or {}).get("asset") or "")[:28],
+            analysis.get("severity", "-"),
+            analysis.get("policy_rule", "-"),
+            plan.get("action", "-"),
+            judged,
+            final["action"],
+            final["status"] + (" (corrected)" if final["corrected"] else ""),
         ),
         flush=True,
     )
 
 
-def print_details(state):
-    alert, analysis, result = state["alert"], state["analysis"], state["result"]
-    print(f"\nAlert text:   {alert.raw_text}")
-    print(f"Reason:       {analysis.reason_facts}\n              {analysis.reason_policy}")
-    print(f"Unsure:       {'yes' if analysis.unsure else 'no'}")
-    print(f"Actor:        {result.explanation}")
-    if result.suggested_fix:
-        print(f"Next step:    {result.next_step}")
-        print(f"Suggested fix (not applied):\n{result.suggested_fix}")
+def print_details(steps):
+    analysis, plan, verdict = steps.get("analyst"), steps.get("actor"), steps.get("judge")
+    print(f"\nSafety check:  {(steps.get('safety') or {}).get('explanation', '-')}")
+    if analysis:
+        print(f"Analyst:       {analysis['reason_facts']} {analysis['reason_policy']}")
+    if verdict:
+        print(f"Judge:         {verdict['summary']}")
+        print(f"Policy used:   {verdict['policy_text']}")
+    print(f"Final:         {steps['finish']['explanation']}")
+    if plan and plan["suggested_fix"]:
+        print(f"Next step:     {plan['next_step']}")
+        print(f"Suggested fix (not applied):\n{plan['suggested_fix']}")
 
 
 def main():
@@ -54,15 +58,11 @@ def main():
     parser.add_argument("file", nargs="?", default=config.ALERTS_FILE)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--id")
-    parser.add_argument("--fresh", action="store_true")
+    parser.add_argument("--trust", type=int, choices=[0, 1, 2], default=config.AUTONOMY_LEVEL)
     args = parser.parse_args()
 
     if not config.AI_READY:
         sys.exit("No AI connection found. Fill in the .env file first (see the README).")
-    if args.fresh:
-        collector.memory.clear()
-        analyst.memory.clear()
-
     try:
         alerts = FileSource(args.file).load()
     except (UploadError, OSError) as error:
@@ -71,46 +71,30 @@ def main():
         alerts = [alert for alert in alerts if alert.id == args.id]
         if not alerts:
             sys.exit(f"No alert with id {args.id}.")
-    alerts = alerts[: args.limit]
 
-    pipeline = build_pipeline()
-    finished, failed = [], []
-    print(ROW.format("ID", "SOURCE", "ASSET", "SEVERITY", "RULE", "CONF", "ACTION", "STATUS"))
-    for raw in alerts:
-        try:
-            state = pipeline.invoke({"raw": raw, "tokens": []})
-        except Exception as error:  # one bad alert must not stop the others
-            if message := explain_setup_error(error):
-                sys.exit(f"\nStopped at {raw.id}. {message}")
-            failed.append(raw.id)
-            print(f"{raw.id:<6}FAILED, needs a human ({type(error).__name__})", flush=True)
-            continue
-        finished.append(state)
-        print_row(state)
+    outcomes = []
+    print(ROW.format("ID", "ASSET", "SEVERITY", "RULE", "PLAN", "JUDGE", "FINAL", "STATUS"))
+    for raw in alerts[: args.limit]:
+        steps = {}
+        for event in runner.triage(raw, args.trust):
+            if event.get("stop_all"):
+                sys.exit(f"\nStopped at {raw.id}. {event['error']}")
+            if "error" in event:
+                print(f"{raw.id:<8}{event['error']}", flush=True)
+            else:
+                steps[event["step"]] = event["output"]
+        if "finish" in steps:
+            outcomes.append(steps["finish"])
+            print_row(raw.id, steps)
+            if args.id:
+                print_details(steps)
 
-    if args.id and finished:
-        print_details(finished[0])
-
-    actions = Counter(state["result"].action for state in finished)
-    waiting = sum(state["result"].status == "waiting for human" for state in finished)
-    tokens = sum(t["input"] + t["output"] for state in finished for t in state["tokens"])
-    print(f"\n{len(finished)} processed, {len(failed)} failed")
-    print("Actions: " + ", ".join(f"{name} {count}" for name, count in actions.most_common()))
-    print(f"Waiting for a human: {waiting}   Tokens used: {tokens}")
-
-    config.STORAGE_DIR.mkdir(exist_ok=True)
-    report = [
-        {
-            "alert": state["alert"].model_dump(mode="json"),
-            "analysis": state["analysis"].model_dump(),
-            "result": state["result"].model_dump(),
-            "tokens": state["tokens"],
-        }
-        for state in finished
-    ]
-    report_file = config.STORAGE_DIR / "last_run.json"
-    report_file.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print("Full details, including reasons and suggested fixes: storage/last_run.json")
+    actions = Counter(outcome["action"] for outcome in outcomes)
+    waiting = sum(outcome["status"] == "waiting for human" for outcome in outcomes)
+    print(f"\n{len(outcomes)} processed, {waiting} waiting for a human")
+    print("Final actions: " + ", ".join(f"{name} {n}" for name, n in actions.most_common()))
+    where = "the audit_log table in Supabase" if config.USE_SUPABASE else "storage/audit_log.jsonl"
+    print(f"Every step is recorded in {where}.")
 
 
 if __name__ == "__main__":

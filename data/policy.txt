@@ -10,6 +10,7 @@ HOW TO USE THIS POLICY
     ignore       routine activity, not a security problem
 - Rules marked [ALWAYS HUMAN] win over every other rule.
 - If several other rules fit, use the one with the highest severity.
+  One exception: announced tests and approved changes that name a ticket always use P10.
 
 RULES
 

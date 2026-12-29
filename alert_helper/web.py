@@ -1,4 +1,4 @@
-"""The website. The page asks for one alert at a time and gets each agent's output as it finishes.
+"""The website. The page asks for one alert at a time and gets each step as it finishes.
 
 The page itself decides how many alerts to send at once. Keeping every request to a single
 alert means each one is short, which suits hosting such as Vercel.
@@ -6,21 +6,26 @@ alert means each one is short, which suits hosting such as Vercel.
 
 import json
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field
 
-from alert_helper import config
+from alert_helper import config, policy, runner
 from alert_helper.adapters import UploadError, check_size, parse_alerts
-from alert_helper.llm import explain_setup_error
-from alert_helper.pipeline import build_pipeline
 from alert_helper.schemas import RawAlert
 
 PAGE = Path(__file__).parent / "static" / "index.html"
-OUTPUT_OF = {"collector": "alert", "analyst": "analysis", "actor": "result"}
 
 app = FastAPI(title="alert-helper", docs_url=None, redoc_url=None, openapi_url=None)
-pipeline = build_pipeline()
+
+
+class TriageRequest(BaseModel):
+    alert: RawAlert
+    trust: int = Field(default=config.AUTONOMY_LEVEL, ge=0, le=2)
+    plant_mistake: bool = False
+    run_id: str = Field(default="web", pattern=r"^[\w-]{1,40}$")
 
 
 @app.get("/")
@@ -31,6 +36,23 @@ def page():
 @app.get("/sample.csv")
 def sample():
     return FileResponse(config.SAMPLE_CSV, media_type="text/csv", filename="sample_alerts.csv")
+
+
+@app.get("/api/info")
+def info():
+    """What the page needs to explain the judge: policy, settings and the latest evaluation."""
+    evaluation = None
+    if config.EVALUATION_FILE.exists():
+        evaluation = json.loads(config.EVALUATION_FILE.read_text(encoding="utf-8"))
+    return {
+        "policy": policy.text(),
+        "trust": config.AUTONOMY_LEVEL,
+        "parallel": config.PARALLEL_ALERTS,
+        "agent_model": config.AGENT_MODEL,
+        "judge_model": config.JUDGE_MODEL,
+        "judge_threshold": config.JUDGE_CONFIDENCE_THRESHOLD,
+        "evaluation": evaluation,
+    }
 
 
 @app.post("/api/parse")
@@ -45,14 +67,14 @@ async def parse(request: Request, filename: str):
         alerts = parse_alerts(filename, content)
     except UploadError as error:
         raise HTTPException(400, str(error)) from error
-    return {"alerts": alerts, "parallel": config.PARALLEL_ALERTS}
+    return {"alerts": alerts, "run_id": str(uuid4())}
 
 
 @app.post("/api/triage")
-def triage(raw: RawAlert):
-    """Run one alert through the agents, sending one line of JSON as each agent finishes."""
+def triage(request: TriageRequest):
+    """Run one alert through all steps, sending one line of JSON as each step finishes."""
     try:
-        check_size(raw)
+        check_size(request.alert)
     except UploadError as error:
         raise HTTPException(400, str(error)) from error
     if not config.AI_READY:
@@ -62,23 +84,6 @@ def triage(raw: RawAlert):
         }
         missing = " and ".join(name for name, value in needed.items() if not value)
         raise HTTPException(503, f"The AI connection is not set up yet. Missing: {missing}.")
-    return StreamingResponse(run_agents(raw), media_type="application/x-ndjson")
-
-
-def run_agents(raw: RawAlert):
-    try:
-        for update in pipeline.stream({"raw": raw, "tokens": []}, stream_mode="updates"):
-            for agent, changes in update.items():
-                used = changes["tokens"][0]
-                event = {
-                    "agent": agent,
-                    "output": changes[OUTPUT_OF[agent]].model_dump(mode="json"),
-                    "tokens_in": used["input"],
-                    "tokens_out": used["output"],
-                    "seconds": used["seconds"],
-                }
-                yield json.dumps(event) + "\n"
-    except Exception as error:  # tell the page what happened, without technical details
-        setup_problem = explain_setup_error(error)
-        message = setup_problem or f"This alert failed ({type(error).__name__}) and needs a human."
-        yield json.dumps({"error": message, "stop_all": bool(setup_problem)}) + "\n"
+    events = runner.triage(request.alert, request.trust, request.plant_mistake, request.run_id)
+    lines = (json.dumps(event) + "\n" for event in events)
+    return StreamingResponse(lines, media_type="application/x-ndjson")

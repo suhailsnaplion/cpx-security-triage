@@ -1,11 +1,37 @@
 # alert-helper
 
-Security alert triage with three AI agents and an independent judge.
-Work in progress: step 3 of 9 (upload page showing the three agents).
+Security alert triage with three AI agents and an independent AI judge.
+Live demo: https://cpx-security-triage.vercel.app
 
-All alerts, people, companies and addresses in this project are made up.
+All alerts, people, companies and addresses in this project are made up. All actions are simulated.
 
-## Setup
+## How it works
+
+    Collector -> Safety check -> Analyst -> Actor -> Judge -> Final decision
+                                    ^                  |
+                                    +-- one correction +
+
+1. **Collector** puts every alert into the same shape. Its AI sees only field names, never the content.
+2. **Safety check** is plain code. It forces manipulation text, admin logins from a new country and
+   production data to a human, whatever the AI says.
+3. **Analyst** rates the alert using the company policy (`data/policy.txt`).
+4. **Actor** plans the action and writes a suggested fix. Fixes are never applied.
+5. **Judge** uses a different AI model and sees only the original alert, the policy, and what the
+   Analyst and the Actor said. It works out its own answer, makes four checks, and gives a confidence
+   score. A failed decision goes back to the Analyst once. If it fails again, a human decides.
+   The judge can never remove a human review.
+
+Each agent has its own prompt, typed input and output, and its own memory table.
+
+## Guardrails
+
+- Every AI answer must fit a strict form. A bad answer is retried once, then a human takes over.
+- Only four actions exist: escalate, suppress, ignore, prepare_fix.
+- Trust dial: 0 = recommend only, 1 = handle low risk automatically, 2 = more freedom.
+- Every step is written to an audit log that the app can add to but not change.
+- A daily limit on AI calls protects the budget.
+
+## Setup on your own computer
 
 Needs Python 3.11 or newer.
 
@@ -13,6 +39,7 @@ Needs Python 3.11 or newer.
     source .venv/bin/activate        # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
     cp .env.example .env             # then fill in the two Supabase settings
+    python check_setup.py --online
 
 ### Where the keys live
 
@@ -22,21 +49,21 @@ Needs Python 3.11 or newer.
 - **`SUPABASE_URL` and `SUPABASE_SECRET_KEY`:** in Vercel's environment variables for the live
   site, and in `.env` on your computer. The secret key must never be used in a web page.
 
-## Check the setup
+## Run it
 
-    python check_setup.py
-    python check_setup.py --online   # also checks your OpenAI key and model names
+    python run_web.py                    # the website, at http://localhost:8000
+    python run_pipeline.py --limit 5     # a table in the terminal
+    python run_pipeline.py --id A013     # one alert with full details
+    python evaluate.py                   # measure quality, writes results.md
+    pytest                               # test the safety rules, no OpenAI needed
 
-## Run the three agents
+The latest measurements are in [results.md](results.md).
 
-    python run_pipeline.py --limit 5     # a quick first try
-    python run_pipeline.py --id A013     # one alert, with full details
-    python run_pipeline.py --fresh       # all 60 alerts, starting with empty agent memory
+## Limitations
 
-## Use the web page
-
-    python run_web.py
-
-Then open http://localhost:8000, and upload a CSV or JSON file or click "Try the sample".
-Any column names work. Optional columns `id` and `source` (or `tool`) are used if present.
-Limits, such as 60 alerts per file, are set in `alert_helper/config.py`.
+- The data is synthetic, and the labels were drafted together with the policy. Real alerts are messier.
+- The judge is an AI and makes mistakes. See results.md for how often it agrees with the labels.
+- The safety check looks for known phrases. A cleverly worded trick could get past it.
+- The policy trusts ticket numbers written in an alert. A real system should look them up.
+- The Analyst's memory is shared by everyone who uses the site, though it keeps only judge-approved
+  decisions and never the alert text.
