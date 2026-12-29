@@ -199,21 +199,21 @@ function receive(item, line) {
 }
 
 // --- Keeping the last run ----------------------------------------------------------
-// The full record is in the database. This copy stays in this browser only, so a refresh
-// brings your results back without showing them to anyone else who opens the site.
+// The full record is in the database. This copy lives in this browser tab only: a refresh brings
+// your results back, and closing the tab wipes them, so every new session starts clean.
 
 function saveRun() {
   const alerts = items.map(({ raw, events, error, review }) => ({ raw, events, error, review }));
   try {
-    localStorage.setItem(SAVED_RUN, JSON.stringify({ time: Date.now(), alerts }));
+    sessionStorage.setItem(SAVED_RUN, JSON.stringify({ time: Date.now(), alerts }));
   } catch { /* storage is full or switched off: the page still works, but forgets on refresh */ }
 }
 
 function restoreRun() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SAVED_RUN));
+    const saved = JSON.parse(sessionStorage.getItem(SAVED_RUN));
     if (!saved) return;
-    if (Date.now() - saved.time > KEEP_HOURS * 3600 * 1000) return localStorage.removeItem(SAVED_RUN);
+    if (Date.now() - saved.time > KEEP_HOURS * 3600 * 1000) return sessionStorage.removeItem(SAVED_RUN);
     showItems(saved.alerts.map(alert => alert.raw));
     items.forEach((item, index) => {
       Object.assign(item, saved.alerts[index], { over: true });
@@ -225,7 +225,7 @@ function restoreRun() {
 }
 
 function clearRun() {
-  try { localStorage.removeItem(SAVED_RUN); } catch { /* nothing was stored */ }
+  try { sessionStorage.removeItem(SAVED_RUN); } catch { /* nothing was stored */ }
   show("");
   showItems([]);
 }
@@ -402,6 +402,7 @@ drawFrame("");
 drawStats();
 drawPipeline();
 drawOptions();
+localStorage.removeItem(SAVED_RUN); // an earlier version kept results here for a day
 restoreRun();
 route();
 fetch("/api/info").then(response => response.json()).then(data => { info = data; drawInfo(); });
