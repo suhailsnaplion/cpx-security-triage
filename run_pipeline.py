@@ -88,8 +88,8 @@ def main():
         if "finish" in steps:
             outcomes.append(steps["finish"])
             print_row(raw.id, steps)
-            if "email" in steps:
-                print(f"        {steps['email']['message']} {steps['email']['link']}")
+            if "review" in steps and (args.id or args.email):
+                print(f"        {steps['review']['message']} {steps['review']['link']}")
             if args.id:
                 print_details(steps)
 

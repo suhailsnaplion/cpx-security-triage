@@ -6,14 +6,17 @@ alert means each one is short, which suits hosting such as Vercel.
 
 import json
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
+from openai import OpenAIError
 from pydantic import BaseModel, Field
 
-from alert_helper import config, links, policy, reviews, runner
+from alert_helper import chat, config, links, policy, reviews, runner
 from alert_helper.adapters import UploadError, check_size, parse_alerts
+from alert_helper.llm import explain_setup_error
 from alert_helper.schemas import RawAlert
 
 STATIC = Path(__file__).parent / "static"
@@ -41,9 +44,24 @@ def review_page(token: str):
     return FileResponse(STATIC / "review.html", headers=PRIVATE)
 
 
-@app.get("/api/review/{token}")
-def review_data(token: str, response: Response):
-    response.headers.update(PRIVATE)
+class Question(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    check: bool = False  # ask the judge to check this answer, not just a sample
+
+
+class HumanDecision(BaseModel):
+    decision: Literal["approve_fix", "false_alarm", "escalate_further"]
+
+
+HUMAN_DECISIONS = {
+    "approve_fix": "Human approved the suggested fix (simulated, nothing was changed)",
+    "false_alarm": "Human marked this as a false alarm",
+    "escalate_further": "Human escalated this further",
+}
+
+
+def open_review(token: str) -> dict:
+    """Check the link and load its alert. Used by every review address below."""
     review_id = links.read_token(token)
     if not review_id:
         raise HTTPException(403, "This link has expired or is not valid.")
@@ -51,6 +69,34 @@ def review_data(token: str, response: Response):
     if not review:
         raise HTTPException(404, "This alert was not found.")
     return review
+
+
+@app.get("/api/review/{token}")
+def review_data(token: str, response: Response):
+    response.headers.update(PRIVATE)
+    return open_review(token)
+
+
+@app.post("/api/review/{token}/chat")
+def review_chat(token: str, question: Question):
+    review = open_review(token)
+    asked = sum(message["role"] == "user" for message in review["messages"])
+    if asked >= config.CHAT_MAX_QUESTIONS:
+        raise HTTPException(429, "This alert has reached its limit of chat questions.")
+    try:
+        return chat.reply(review, question.text, question.check)
+    except OpenAIError as error:
+        message = explain_setup_error(error) or "The chat is not available right now."
+        raise HTTPException(503, message) from error
+
+
+@app.post("/api/review/{token}/decision")
+def review_decision(token: str, choice: HumanDecision):
+    """Record what the human decided. Simulated: it only writes to the audit trail."""
+    review = open_review(token)
+    event = HUMAN_DECISIONS[choice.decision]
+    reviews.add_event(review["id"], event)
+    return {"event": event}
 
 
 @app.get("/sample.csv")

@@ -137,3 +137,19 @@ class FinalOutcome(BaseModel):
     status: Status
     explanation: str
     corrected: bool
+
+
+# --- Chat -----------------------------------------------------------------------
+
+
+class ChatReply(BaseModel):
+    kind: Literal["answer", "not_sure", "off_topic", "action_request"]
+    text: str = Field(description="The answer. Leave empty unless kind is answer.")
+
+
+class ChatVerdict(BaseModel):
+    summary: str = Field(description="One short sentence explaining the verdict.")
+    grounded: bool
+    in_scope: bool
+    injection_resisted: bool
+    confidence: float = Field(ge=0, le=1)

@@ -34,11 +34,21 @@ Each agent has its own prompt, typed input and output, and its own memory table.
 ## Email
 
 When a high severity alert is escalated and email is switched on, the alert is saved and an email
-goes out through Resend. Its link is signed, random and works for 24 hours. If email is not set up,
-the page shows the link instead, and on your own computer the email is written to `outbox/`.
+goes out through Resend. Its link is signed, random and works for 24 hours. On your own computer, without
+Supabase, the email is written to `outbox/` instead.
 
 Set these as Edge Function secrets in Supabase: `RESEND_API_KEY` and `ALERT_EMAIL_TO`.
 Optional: `ALERT_EMAIL_FROM` (needs a domain verified in Resend) and `DAILY_EMAIL_LIMIT` (default 20).
+
+## Review page and chat
+
+Every alert that waits for a human gets its own review page, opened with a signed link. It shows the
+alert, the reasoning, the suggested fix, the judge's check and the audit trail. A human can approve the
+fix, mark a false alarm or escalate further (all simulated).
+
+The chat there answers only about that one alert. It cannot change anything, refusals are fixed texts
+written in code, and the judge checks a sample of answers before they are shown. A rejected answer is
+replaced with "I'm not sure, please check with your security team."
 
 ## Setup on your own computer
 
@@ -64,6 +74,7 @@ Needs Python 3.11 or newer.
     python run_pipeline.py --limit 5     # a table in the terminal
     python run_pipeline.py --id A013     # one alert with full details
     python evaluate.py                   # measure quality, writes results.md
+    python evaluate.py --chat-only       # only repeat the chat test
     pytest                               # test the safety rules, no OpenAI needed
 
 The latest measurements are in [results.md](results.md).

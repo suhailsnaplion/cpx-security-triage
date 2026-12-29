@@ -43,6 +43,11 @@ JUDGE_CONFIDENCE_THRESHOLD = 0.7
 # --- Email links ----------------------------------------------------------------
 LINK_HOURS = 24
 
+# --- Chat on the review page ---------------------------------------------------------
+CHAT_MEMORY = 10  # how many earlier messages the assistant sees
+CHAT_MAX_QUESTIONS = 30  # per alert
+CHAT_CHECK_EVERY = 3  # the judge checks the first answer and then every third one
+
 # --- Allowed values -----------------------------------------------------------
 SEVERITIES = ["high", "medium", "low", "harmless"]
 ACTIONS = ["escalate", "suppress", "ignore", "prepare_fix"]

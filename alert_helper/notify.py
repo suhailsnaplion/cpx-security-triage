@@ -27,15 +27,16 @@ def is_real_threat(steps: list[dict]) -> bool:
     return severity == "high" and outputs["finish"]["action"] == "escalate"
 
 
-def notify(run_id: str, raw: RawAlert, steps: list[dict]) -> dict:
-    """Save the alert, then send the email. Return what happened, for the page and the log."""
+def open_review(run_id: str, raw: RawAlert, steps: list[dict], email: bool) -> dict:
+    """Save an alert that needs a human and make its review link. Email it if asked to."""
     review = reviews.save(run_id, raw, steps)
     link = f"{config.BASE_URL}/review/{links.make_token(review['id'])}"
+    if not email or not is_real_threat(steps):
+        return {"link": link, "sent": False, "message": ""}
     code = send(review, build_html(review, steps, link))
     message = MESSAGES.get(code, "Email failed")
     reviews.add_event(review["id"], message)
-    # Show the link on screen only when the email did not go out, so the demo still works.
-    return {"sent": code == "sent", "message": message, "link": "" if code == "sent" else link}
+    return {"link": link, "sent": code == "sent", "message": message}
 
 
 def send(review: dict, html: str) -> str:

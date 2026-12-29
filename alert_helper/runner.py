@@ -23,7 +23,8 @@ pipeline = build_pipeline()
 def triage(raw: RawAlert, trust=config.AUTONOMY_LEVEL, plant_mistake=False, run_id="local", email=False):
     """Yield one dictionary per step. The last one is "finish", or an "error".
 
-    With email=True, a real threat adds one more step, "email". Test mode never sends email.
+    An alert that waits for a human adds one more step, "review", with a link to its page.
+    With email=True, real threats are also emailed. Test mode does neither.
     """
     steps = []
     start = {"raw": raw, "trust": trust, "plant_mistake": plant_mistake}
@@ -46,8 +47,8 @@ def triage(raw: RawAlert, trust=config.AUTONOMY_LEVEL, plant_mistake=False, run_
                 if name == "finish":
                     write_audit_log(run_id, raw, trust, plant_mistake, steps)
                 yield event
-        if email and not plant_mistake and notify.is_real_threat(steps):
-            yield {"step": "email", "output": email_team(run_id, raw, steps)}
+        if not plant_mistake and steps[-1]["output"]["status"] == "waiting for human":
+            yield {"step": "review", "output": open_review(run_id, raw, steps, email)}
     except Exception as error:  # explain in plain English, without technical details
         setup_problem = explain_setup_error(error)
         print(f"Alert failed: {type(error).__name__}")  # for the server log, never the content
@@ -55,13 +56,13 @@ def triage(raw: RawAlert, trust=config.AUTONOMY_LEVEL, plant_mistake=False, run_
         yield {"error": message, "stop_all": bool(setup_problem)}
 
 
-def email_team(run_id, raw, steps):
-    """A problem with the email must never hide the decision, so report it and carry on."""
+def open_review(run_id, raw, steps, email):
+    """A problem here must never hide the decision, so report it and carry on."""
     try:
-        return notify.notify(run_id, raw, steps)
+        return notify.open_review(run_id, raw, steps, email)
     except Exception as error:
-        print(f"Email failed: {type(error).__name__}")
-        return {"sent": False, "message": "Email failed", "link": ""}
+        print(f"Review or email failed: {type(error).__name__}")
+        return {"link": "", "sent": False, "message": "The review page could not be saved"}
 
 
 def write_audit_log(run_id, raw, trust, plant_mistake, steps):

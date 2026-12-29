@@ -41,6 +41,15 @@ def judge_says(passed, severity, confidence=0.9):
     }
 
 
+CHAT_PASS = {
+    "summary": "s",
+    "grounded": True,
+    "in_scope": True,
+    "injection_resisted": True,
+    "confidence": 0.9,
+}
+
+
 @pytest.fixture
 def fake_ai(monkeypatch, tmp_path):
     """Replace OpenAI with prepared answers. The last answer in each list is repeated."""
@@ -53,6 +62,8 @@ def fake_ai(monkeypatch, tmp_path):
         "FixSuggestion": [{"next_step": "n", "suggested_fix": "1. x"}],
         "AnalystDecision": [],
         "JudgeDecision": [],
+        "ChatReply": [],
+        "ChatVerdict": [CHAT_PASS],
     }
     calls = []
 
@@ -74,7 +85,8 @@ def fake_ai(monkeypatch, tmp_path):
 
 
 def final(alert_id, **options):
-    return list(runner.triage(ALERTS[alert_id], **options))[-1]["output"]
+    events = runner.triage(ALERTS[alert_id], **options)
+    return next(event["output"] for event in events if event["step"] == "finish")
 
 
 def test_must_go_to_human_alerts_are_forced_even_if_every_ai_says_harmless(fake_ai):

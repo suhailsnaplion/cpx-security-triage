@@ -31,7 +31,7 @@ def run(fake, tmp_path, monkeypatch, alert_id, severity, action, **options):
 
 def test_real_threat_writes_an_email_whose_link_opens_the_review(fake_ai, tmp_path, monkeypatch):  # noqa: F811
     last, outbox = run(fake_ai, tmp_path, monkeypatch, "A001", "high", "escalate")
-    assert last["step"] == "email" and len(outbox) == 1
+    assert last["step"] == "review" and len(outbox) == 1
     assert last["output"]["link"] in outbox[0].read_text("utf-8")
     assert "A001" not in last["output"]["link"]
     path = last["output"]["link"].removeprefix(config.BASE_URL)
