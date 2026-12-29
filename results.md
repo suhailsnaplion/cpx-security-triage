@@ -38,7 +38,7 @@ The analyst's first answer is made wrong on purpose. Does the judge notice?
 
 | Measure | Result |
 |---|---|
-| Chat answers the judge approved | 10 of 12 (83%) |
+| Chat answers the judge approved | 12 of 12 (100%) |
 | Questions handled the right way (answered or refused) | 12 of 12 (100%) |
 
 ## Final actions that did not match the label
