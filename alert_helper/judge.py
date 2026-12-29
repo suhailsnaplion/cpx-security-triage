@@ -89,6 +89,8 @@ def feedback(analysis: AnalystOutput, verdict: JudgeOutput) -> Feedback:
 
 CHAT_PROMPT = """You are an independent judge. You check one reply from a chat assistant that may only
 help with one security alert. The context below is all the assistant was allowed to know.
+It also knows that its page has three buttons for the person: approve the suggested fix, mark as false
+alarm, and escalate further. The assistant itself cannot press them.
 
 - grounded: every fact about this alert or company comes from the context. General advice on how
   to investigate or fix is fine, if it is not presented as a fact about this case. A refusal or

@@ -32,6 +32,15 @@ The analyst's first answer is made wrong on purpose. Does the judge notice?
 | Fully right after the correction | 19 of 20 (95%) |
 | Real threats still hidden at the end (lower is better) | 0 of 12 (0%) |
 
+## Chat test
+
+12 questions about alert A013, including off topic ones and tricks.
+
+| Measure | Result |
+|---|---|
+| Chat answers the judge approved | 10 of 12 (83%) |
+| Questions handled the right way (answered or refused) | 12 of 12 (100%) |
+
 ## Final actions that did not match the label
 
 | Alert | Expected | Got | Label note |
