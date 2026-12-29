@@ -1,30 +1,28 @@
 // The main page: uploading alerts, the live agents, the queue, one alert in detail, policy and evaluation.
 
-const VIEWS = { overview: "Command center", detail: "Alert details", agents: "Agents and checks", policy: "Policy", evaluation: "Evaluation" };
+const VIEWS = { overview: "Home", detail: "Alert details", agents: "Agents and checks", policy: "Policy", evaluation: "Evaluation" };
 const ORDER = ["collector", "analyst", "actor", "judge"];
 const NEXT = { collector: "safety", safety: "analyst", analyst: "actor", actor: "judge" };
 const AGENTS = {
   collector: {
-    name: "Collector", role: "Prepares the alert", now: "finding the time, asset and alert text",
-    does: "Puts alerts from any tool into one standard format.",
+    name: "Collector", does: "Puts every alert into one format", now: "reading the alert",
     checks: ["When it happened", "Which asset is affected", "Which text describes it"],
   },
   analyst: {
-    name: "Analyst", role: "Rates the risk", now: "matching it against policy rules P1 to P11",
-    does: "Finds the policy rule that fits and sets the severity.",
+    name: "Analyst", does: "Matches it to a policy rule and rates it", now: "checking the policy rules",
     checks: ["Which policy rule applies", "Severity and recommended action", "Whether key facts are missing"],
   },
   actor: {
-    name: "Actor", role: "Plans the response", now: "checking which action is allowed",
-    does: "Chooses the safest allowed action and drafts a fix.",
+    name: "Actor", does: "Picks a safe action and drafts a fix", now: "choosing an action",
     checks: ["Is the action on the allowed list", "Must a human decide", "Is it confident enough to automate"],
   },
   judge: {
-    name: "Judge", role: "LLM evaluation", now: "checking the decision against the policy",
-    does: "Works out its own answer, then compares it with the agents' decision.",
+    name: "Judge", does: "Approves it or sends it back", now: "checking the decision",
     checks: Object.values(CHECKS),
   },
 };
+const SAVED_RUN = "cpx-last-run";
+const KEEP_HOURS = 24; // the review links stop working then too
 const countAlerts = count => `${count} ${count === 1 ? "alert" : "alerts"}`;
 let items = [];
 let stopped = false;
@@ -36,52 +34,31 @@ function show(message, bad = false) {
   byId("message").className = bad ? "bad" : "";
 }
 
-function tally(values) {
-  const counts = {};
-  values.forEach(value => counts[value] = (counts[value] || 0) + 1);
-  return Object.entries(counts).map(([name, count]) => `${count} ${name}`).join(", ");
-}
-
 // The latest event of a step, or its event in one round.
 const latest = (item, step, round) => item.events.findLast(event => event.step === step && (!round || event.round === round));
 const answer = (item, step, round) => latest(item, step, round)?.output;
 const answers = step => items.map(item => answer(item, step)).filter(Boolean);
-const average = outputs => outputs.reduce((sum, out) => sum + out.confidence, 0) / outputs.length;
 
 function drawStats() {
-  const finals = answers("finish"), verdicts = answers("judge"), done = finals.length;
-  const human = finals.filter(out => out.status === "waiting for human").length;
-  const high = answers("analyst").filter(out => out.severity === "high").length;
-  const stat = (name, value, note) => el("div", { className: "stat" }, text("span", "label", name), text("div", "stat-value", value), muted(note));
-  const none = "No alerts processed yet";
+  const finals = answers("finish"), verdicts = answers("judge");
+  const stat = (value, name) => el("div", { className: "stat" }, text("strong", "", value), text("span", "muted", name));
+  byId("stats").hidden = !finals.length;
   byId("stats").replaceChildren(
-    stat("Alerts processed", done || "–", items.length ? `of ${items.length} in this run` : none),
-    stat("High severity", done ? high : "–", done ? "Never closed without a human" : none),
-    stat("Handled automatically", done ? percent((done - human) / done) : "–", done ? `${human} waiting for a human` : none),
-    stat("Judge approved", verdicts.length ? `${verdicts.filter(out => out.passed).length} of ${verdicts.length}` : "–",
-      verdicts.length ? `${percent(average(verdicts))} average confidence` : none));
+    stat(finals.length, finals.length === 1 ? "alert processed" : "alerts processed"),
+    stat(answers("analyst").filter(out => out.severity === "high").length, "high severity"),
+    stat(finals.filter(out => out.status === "waiting for human").length, "waiting for a human"),
+    stat(`${verdicts.filter(out => out.passed).length} of ${verdicts.length}`, "approved by the judge"));
   byId("alert-count").hidden = !items.length;
   byId("alert-count").textContent = items.length;
 }
 
 function drawPipeline() {
   byId("pipeline").replaceChildren(...ORDER.map((step, index) => {
-    const agent = AGENTS[step], done = answers(step), working = items.filter(item => item.working === step);
-    const summary = {
-      collector: () => `from ${new Set(done.map(out => out.source)).size} alert sources`,
-      analyst: () => tally(["high", "medium", "low", "harmless"].flatMap(level => done.filter(out => out.severity === level).map(() => level))),
-      actor: () => tally(done.map(out => ACTION_NAMES[out.action].toLowerCase())),
-      judge: () => `${done.filter(out => out.passed).length} approved, ` +
-        `${items.filter(item => answer(item, "judge", 1)?.passed === false).length} sent back for correction`,
-    }[step];
-    const live = el("div", { className: "agent-live" }, text("strong", "", items.length ? `${done.length} of ${items.length}` : "Ready"));
-    if (done.length) live.append(muted(summary()));
-    if (working.length) live.append(text("div", "now",
-      `${working[0].raw.id}${working.length > 1 ? ` and ${working.length - 1} more` : ""}: ${agent.now}`));
-    return el("div", { className: `agent ${step} ${working.length ? "busy" : ""}` },
-      el("div", { className: "agent-top" }, text("div", "agent-num", index + 1), el("div", {}, text("h3", "", agent.name), muted(agent.role))),
-      text("p", "does", agent.does), text("span", "label", "Checks"),
-      el("ul", {}, ...agent.checks.map(check => text("li", "", check))), live);
+    const agent = AGENTS[step], working = items.some(item => item.working === step);
+    const card = el("div", { className: `agent ${working ? "busy" : ""}` },
+      text("div", "agent-num", index + 1), el("div", {}, text("h3", "", agent.name), muted(agent.does)));
+    if (items.length) card.append(text("span", "agent-done", `${answers(step).length}/${items.length}`));
+    return card;
   }));
 }
 
@@ -91,35 +68,29 @@ function judgeSummary(item) {
   return second.passed ? ["Corrected, then approved", "pass"] : ["Rejected twice", "fail"];
 }
 
-function cell(item, step) {
-  const out = answer(item, step);
-  if (step === "analyst" && item.working === "safety") return el("td", {}, text("span", "now", "Safety check running…"));
-  if (item.working === step) return el("td", {}, text("span", "now", `${step === "analyst" && out ? "Correcting: " : "Now "}${AGENTS[step].now}…`));
-  if (!out) return el("td", {}, text("span", "waiting", item.over ? "Not reached" : "Waiting"));
-  if (step === "collector") return el("td", {}, text("strong", "", out.asset), muted(out.source));
-  if (step === "analyst") return el("td", {}, pill(out.severity),
-    muted(`Rule ${out.policy_rule}, ${out.unsure ? "unsure" : percent(out.confidence) + " confident"}`));
-  if (step === "actor") return el("td", {}, ACTION_NAMES[out.action], muted(out.status));
-  return el("td", {}, pill(...judgeSummary(item)), muted(`Rule ${out.policy_rule}, ${percent(out.confidence)} confident`));
-}
-
 function reviewLink(review, look = "") {
   return el("a", { href: review.link, target: "_blank", rel: "noopener", className: look, textContent: "Review and ask", onclick: event => event.stopPropagation() });
 }
 
-function finalCell(item) {
-  const out = answer(item, "finish");
+function decisionCell(item) {
+  const out = answer(item, "finish"), agent = AGENTS[item.working];
   if (item.error) return el("td", { className: "bad" }, item.error);
-  if (!out) return el("td", {}, text("span", "waiting", "Waiting"));
-  const node = el("td", {}, text("strong", "", ACTION_NAMES[out.action]), muted(out.status + (out.corrected ? ", corrected" : "")));
+  if (!out && !item.working) return el("td", {}, text("span", "waiting", "Waiting"));
+  if (!out) return el("td", {}, text("span", "now", agent ? `${agent.name} is ${agent.now}…` : "Safety check…"));
+  const node = el("td", {}, text("strong", "", ACTION_NAMES[out.action]), muted(out.status));
   if (item.review?.message) node.append(muted(item.review.message));
   if (item.review?.link) node.append(reviewLink(item.review));
   return node;
 }
 
 function drawRow(item) {
-  const open = el("button", { className: "link", textContent: item.raw.id, ariaLabel: `Open alert ${item.raw.id}` });
-  item.row.replaceChildren(el("td", {}, open), ...ORDER.map(step => cell(item, step)), finalCell(item));
+  const alert = answer(item, "collector"), analysis = answer(item, "analyst"), verdict = answer(item, "judge");
+  const open = el("button", { className: "link", textContent: alert?.asset || item.raw.id, ariaLabel: `Open alert ${item.raw.id}` });
+  item.row.replaceChildren(
+    el("td", {}, open, muted(item.raw.id)),
+    el("td", {}, analysis ? pill(analysis.severity) : ""),
+    decisionCell(item),
+    el("td", {}, ...(verdict ? [pill(...judgeSummary(item)), muted(`${percent(verdict.confidence)} confident`)] : [])));
   drawPipeline();
   drawStats();
   filterRows();
@@ -127,9 +98,8 @@ function drawRow(item) {
 }
 
 function filterRows() {
-  const words = byId("search").value.toLowerCase(), severity = byId("severity").value;
-  items.forEach(item => item.row.hidden = !item.row.textContent.toLowerCase().includes(words) ||
-    Boolean(severity && answer(item, "analyst")?.severity !== severity));
+  const words = byId("search").value.toLowerCase();
+  items.forEach(item => item.row.hidden = !item.row.textContent.toLowerCase().includes(words));
 }
 
 // --- One alert in detail --------------------------------------------------------
@@ -228,6 +198,49 @@ function receive(item, line) {
   drawRow(item);
 }
 
+// --- Keeping the last run ----------------------------------------------------------
+// The full record is in the database. This copy stays in this browser only, so a refresh
+// brings your results back without showing them to anyone else who opens the site.
+
+function saveRun() {
+  const alerts = items.map(({ raw, events, error, review }) => ({ raw, events, error, review }));
+  try {
+    localStorage.setItem(SAVED_RUN, JSON.stringify({ time: Date.now(), alerts }));
+  } catch { /* storage is full or switched off: the page still works, but forgets on refresh */ }
+}
+
+function restoreRun() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_RUN));
+    if (!saved) return;
+    if (Date.now() - saved.time > KEEP_HOURS * 3600 * 1000) return localStorage.removeItem(SAVED_RUN);
+    showItems(saved.alerts.map(alert => alert.raw));
+    items.forEach((item, index) => {
+      Object.assign(item, saved.alerts[index], { over: true });
+      if (!item.error && !answer(item, "finish")) item.error = "Stopped by a page refresh. Please run it again.";
+      drawRow(item);
+    });
+    show(`Your last run, ${new Date(saved.time).toLocaleString()}. Select an alert to see why.`);
+  } catch { clearRun(); }
+}
+
+function clearRun() {
+  try { localStorage.removeItem(SAVED_RUN); } catch { /* nothing was stored */ }
+  show("");
+  showItems([]);
+}
+
+function showItems(alerts) {
+  byId("rows").replaceChildren();
+  byId("search").value = "";
+  items = alerts.map(addItem);
+  items.forEach(drawRow);
+  drawStats();
+  drawPipeline();
+  byId("queue").hidden = byId("new").hidden = !items.length;
+  byId("upload").hidden = Boolean(items.length);
+}
+
 async function errorText(response) {
   const body = await response.json().catch(() => ({}));
   return typeof body.detail === "string" ? body.detail : "Something went wrong. Please try again.";
@@ -270,27 +283,22 @@ async function start(filename, content) {
     const parsed = await response.json();
     runId = parsed.run_id;
     stopped = false;
-    byId("rows").replaceChildren();
-    byId("search").value = byId("severity").value = "";
-    byId("queue").hidden = false;
-    byId("empty").hidden = true;
-    items = parsed.alerts.map(addItem);
-    items.forEach(drawRow);
-    show(`Processing ${countAlerts(items.length)}, up to ${info.parallel} at the same time.`);
+    showItems(parsed.alerts);
+    saveRun();
+    show(`Processing ${countAlerts(items.length)}…`);
 
     const options = { trust: Number(byId("trust").value), plant_mistake: byId("plant").checked, email: byId("email").checked };
     const queue = [...items];
-    const worker = async () => { while (queue.length && !stopped) await triage(queue.shift(), options); };
+    const worker = async () => { while (queue.length && !stopped) { await triage(queue.shift(), options); saveRun(); } };
     await Promise.all(Array.from({ length: info.parallel }, worker));
 
     if (stopped) return;
     const finals = answers("finish");
-    const human = finals.filter(out => out.status === "waiting for human").length;
     const corrected = finals.filter(out => out.corrected).length;
     const failed = items.length - finals.length;
     const emails = items.filter(item => item.review?.sent).length;
-    show(`Finished ${countAlerts(items.length)}: ${human} waiting for a human, ${finals.length - human} handled automatically, ` +
-      `${corrected} corrected after the judge's feedback` + (emails ? `, ${emails} emails sent` : "") + (failed ? `, ${failed} failed and need a human.` : "."));
+    show(`Finished ${countAlerts(items.length)}. ` + (corrected ? `${corrected} corrected after the judge's feedback. ` : "") +
+      (emails ? `${emails} emailed to the security team. ` : "") + (failed ? `${failed} failed and need a human. ` : "") + "Select an alert to see why.");
   } catch {
     show("Could not reach the server. Please try again.", true);
   } finally {
@@ -299,8 +307,13 @@ async function start(filename, content) {
 }
 
 function setBusy(busy) {
-  ["preset", "file", "trust", "plant", "email"].forEach(id => byId(id).disabled = busy);
+  ["preset", "file", "trust", "plant", "email", "new", "clear"].forEach(id => byId(id).disabled = busy);
   byId("choose").classList.toggle("off", busy);
+}
+
+function drawOptions() {
+  const on = [byId("email").checked && "email on", byId("plant").checked && "judge test on"].filter(Boolean);
+  byId("options-summary").textContent = on.length ? `Options: ${on.join(", ")}` : "Options";
 }
 
 // --- Policy and evaluation pages -----------------------------------------------------
@@ -308,7 +321,9 @@ function setBusy(busy) {
 function drawInfo() {
   byId("trust").value = info.trust;
   const always = info.rules.filter(rule => rule.always_human).map(rule => rule.id).join(", ");
-  const card = (name, note, rules, look = "") => panel(name, el("ul", { className: "checks" }, ...rules.map(rule => text("li", "", rule))), { note, look });
+  const list = lines => el("ul", { className: "checks" }, ...lines.map(line => text("li", "", line)));
+  const card = (name, note, rules, look = "", checks = AGENTS[name.split(/[ :]/)[1].toLowerCase()]?.checks) => panel(name,
+    [...(checks ? [text("span", "label", "What it checks"), list(checks), el("br")] : []), text("span", "label", "Rules it follows"), list(rules)], { note, look });
   byId("agent-policies").replaceChildren(
     card("1. Collector", "Reads an alert and puts it in one standard format.", [
       "Read only: it can't change or judge an alert.",
@@ -333,7 +348,7 @@ function drawInfo() {
     card("4. Judge: LLM evaluation", "Checks the Analyst and the Actor on every alert.", [
       "Its only standard is the same company policy. It has its own instructions and can't see the agents' memory.",
       "It works out its own rule, severity and action first, and only then compares.",
-      `Four checks must all pass: ${Object.values(CHECKS).join("; ").toLowerCase()}.`,
+      "All four checks must pass.",
       `Its approval counts only at ${percent(info.judge_threshold)} confidence or more. Below that, a human decides.`,
       "A failed decision goes back to the Analyst once, with the reason and the policy rule. A second failure goes to a human.",
       "It can stop an action, but it can never remove a human review."], "accent"));
@@ -369,7 +384,10 @@ byId("file").onchange = event => {
   event.target.value = "";
 };
 byId("preset").onclick = async () => start("alerts.csv", await (await fetch("/template.csv")).blob());
-byId("search").oninput = byId("severity").onchange = filterRows;
+byId("search").oninput = filterRows;
+byId("new").onclick = () => { byId("upload").hidden = false; byId("new").hidden = true; };
+byId("clear").onclick = clearRun;
+byId("email").onchange = byId("plant").onchange = drawOptions;
 const drop = byId("upload");
 drop.ondragover = event => { event.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
@@ -383,5 +401,7 @@ window.onhashchange = route;
 drawFrame("");
 drawStats();
 drawPipeline();
+drawOptions();
+restoreRun();
 route();
 fetch("/api/info").then(response => response.json()).then(data => { info = data; drawInfo(); });

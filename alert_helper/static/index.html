@@ -18,20 +18,20 @@
 <main class="content">
   <section id="overview">
     <div class="page-head"><div>
-      <h1>Alert command center</h1>
-      <p>Three AI agents sort incoming security alerts. An independent AI judge checks every decision against the company policy before it counts.</p>
-    </div></div>
-    <div class="stats" id="stats"></div>
+      <h1>Security alert triage</h1>
+      <p>Upload alerts. AI agents sort them, and a judge checks every decision against the policy.</p>
+    </div><button id="new" class="btn" hidden>New alerts</button></div>
 
-    <section class="panel">
-      <div class="panel-head"><div><h2>Bring in alerts</h2><div class="muted">Alerts are processed by the agents, and every step is saved in the audit log.</div></div></div>
-      <div class="panel-body">
-        <div class="upload" id="upload">
-          <div class="upload-copy"><strong>Drop a CSV or JSON file here</strong><div class="muted">Any column names work. <a href="/template.csv">Download the CSV template</a></div></div>
-          <input id="file" class="hidden-input" type="file" accept=".csv,.json">
-          <label id="choose" for="file" class="btn primary">Choose a file</label>
-          <button id="preset" class="btn">Run the preset alerts</button>
-        </div>
+    <section class="upload" id="upload">
+      <strong>Drop a CSV or JSON file here</strong>
+      <input id="file" class="hidden-input" type="file" accept=".csv,.json">
+      <div class="buttons">
+        <label id="choose" for="file" class="btn primary">Choose a file</label>
+        <button id="preset" class="btn">Run the preset alerts</button>
+      </div>
+      <a class="muted" href="/template.csv">Download the CSV template</a>
+      <details>
+        <summary id="options-summary">Options</summary>
         <div class="options">
           <label>Trust level
             <select id="trust">
@@ -40,27 +40,24 @@
               <option value="2">2: more automation</option>
             </select>
           </label>
-          <label><input id="plant" type="checkbox"> Test the judge: make the Analyst's first answer wrong on purpose</label>
-          <label><input id="email" type="checkbox"> Email the security team about high severity alerts (not in judge test)</label>
+          <label><input id="email" type="checkbox"> Email the security team about high severity alerts</label>
+          <label><input id="plant" type="checkbox"> Test the judge with a wrong first answer (sends no email)</label>
         </div>
-        <p id="message" role="status"></p>
-      </div>
+      </details>
     </section>
+    <p id="message" role="status"></p>
+    <div class="stats" id="stats" hidden></div>
 
-    <section class="panel">
-      <div class="panel-head"><div><h2>What each agent does and checks</h2><div class="muted">Several alerts move through the agents at the same time.</div></div><a class="btn small" href="#agents">See the rules each one follows</a></div>
-      <div class="panel-body"><div class="pipeline" id="pipeline"></div>
-        <p class="strip">Between the Collector and the Analyst, a safety check in plain code (no AI) looks for manipulation, admin logins from a new country and production data. If the judge rejects a decision, it goes back to the Analyst once. A second rejection goes to a human.</p></div>
-    </section>
+    <div class="pipeline" id="pipeline"></div>
+    <p class="more"><a href="#agents">What each agent checks</a></p>
 
-    <section class="panel">
-      <div class="panel-head"><div><h2>Alert queue</h2><div class="muted">Select an alert to see how the agents and the judge handled it.</div></div>
-        <div class="tools"><input id="search" class="text-input" placeholder="Search alerts" aria-label="Search alerts">
-          <select id="severity" aria-label="Filter by severity"><option value="">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="harmless">Harmless</option></select></div></div>
-      <div class="table-wrap" id="queue" hidden><table class="queue">
-        <thead><tr><th>Alert</th><th>Collector: asset</th><th>Analyst: severity</th><th>Actor: plan</th><th>Judge: verdict</th><th>Final decision</th></tr></thead>
+    <section class="panel" id="queue" hidden>
+      <div class="panel-head"><h2>Results</h2>
+        <div class="tools"><input id="search" class="text-input" placeholder="Search, such as high" aria-label="Search alerts">
+          <button id="clear" class="btn small">Clear</button></div></div>
+      <div class="table-wrap"><table class="queue">
+        <thead><tr><th>Alert</th><th>Severity</th><th>Decision</th><th>Judge</th></tr></thead>
         <tbody id="rows"></tbody></table></div>
-      <p class="empty" id="empty">No alerts yet. Choose a file or run the preset alerts.</p>
     </section>
   </section>
 

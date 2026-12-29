@@ -67,11 +67,11 @@ function judgePanel(out, analyst, actor) {
 
 // The CPX frame around every page. To use the official logo, replace the wordmark with an <img>.
 function drawFrame(home) {
-  const links = [["overview", "Command center"], ["agents", "Agents and checks"], ["policy", "Policy"], ["evaluation", "Evaluation"]];
+  const links = [["overview", "Home"], ["agents", "Agents and checks"], ["policy", "Policy"], ["evaluation", "Evaluation"]];
   const nav = el("nav", { className: "nav", ariaLabel: "Main" }, ...links.map(([view, name]) =>
     el("a", { href: `${home}#${view}`, id: `nav-${view}` }, name, view === "overview" ? el("span", { id: "alert-count", className: "count", hidden: true }) : "")));
   byId("sidebar").append(
     el("a", { className: "brand", href: `${home}#overview`, ariaLabel: "CPX Alert Triage, home" }, text("span", "wordmark", "CPX"), text("span", "product", "Alert Triage")),
     nav, el("div", { className: "side-foot" }, text("strong", "", "CPX"), "Secure what's next."));
-  byId("topbar").append(el("div", {}, "CPX Alert Triage / ", el("b", { id: "crumb" })), text("span", "", "Security operations"));
+  byId("topbar").append(el("div", {}, "CPX Alert Triage / ", el("b", { id: "crumb" })));
 }
