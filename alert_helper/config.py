@@ -10,15 +10,15 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_DIR / ".env")
 
 # --- Models -----------------------------------------------------------------
-# The judge uses a different, stronger model so it does not share the agents' blind spots.
+# The judge uses a different model so it does not share the agents' blind spots.
 AGENT_MODEL = "gpt-6-luna"
-JUDGE_MODEL = "gpt-6.1-terra"
+JUDGE_MODEL = "gpt-5.4-mini"
 
 # US dollars per 1 million tokens, used only to estimate cost.
 # From a web search in December 2026. Check against OpenAI's pricing page before quoting costs.
 PRICES = {
     "gpt-6-luna": {"input": 0.10, "output": 0.50},
-    "gpt-6.1-terra": {"input": 1.00, "output": 5.00},
+    "gpt-5.4-mini": {"input": 0.75, "output": 4.50},
 }
 
 # --- Trust dial ---------------------------------------------------------------
