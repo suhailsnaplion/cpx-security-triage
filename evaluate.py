@@ -78,7 +78,7 @@ def cost(result):
     total = 0
     for event in result["events"]:
         if event["model"]:
-            price = config.PRICES[event["model"]]
+            price = config.PRICES.get(event["model"], {"input": 0, "output": 0})
             total += event["tokens_in"] * price["input"] + event["tokens_out"] * price["output"]
     return total / 1_000_000
 
@@ -104,7 +104,7 @@ def measure(normal, planted):
     return {
         "date": date.today().isoformat(),
         "agent_model": config.AGENT_MODEL,
-        "judge_model": config.JUDGE_MODEL,
+        "judge_model": next(e["model"] for r in normal for e in r["events"] if e["step"] == "judge"),
         "threats_hidden": share(threats, lambda r: final(r)["action"] in HIDING),
         "severity_accuracy": share(
             normal, lambda r: (output(r, "analyst") or {}).get("severity") == label(r)["severity"]

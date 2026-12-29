@@ -415,7 +415,9 @@ function setBusy(busy) {
 function drawInfo() {
   $("trust").value = info.trust;
   $("policy").textContent = info.policy;
-  $("judge-note").textContent = `The judge uses a different AI model (${info.judge_model}) from the agents (${info.agent_model}). ` +
+  $("judge-note").textContent = (info.judge_model === info.agent_model
+      ? `The judge runs separately from the agents, with its own instructions, on the same AI model (${info.judge_model}). `
+      : `The judge uses a different AI model (${info.judge_model}) from the agents (${info.agent_model}). `) +
     `It sees only the original alert, this policy, and what the Analyst and the Actor said. It works out its own answer first, ` +
     `then makes four checks. All four must pass, with at least ${percent(info.judge_threshold)} confidence. ` +
     `A failed decision goes back to the Analyst once. If it fails again, a human decides. The judge can never remove a human review.`;

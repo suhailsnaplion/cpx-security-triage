@@ -1,6 +1,6 @@
 """The judge (LLM evaluation layer): checks every decision before it counts.
 
-It is independent: a different model, its own prompt, and no access to any agent's memory.
+It is independent: its own prompt, no access to any agent's memory, and ideally another model.
 It sees only the original alert, the company policy, and the analyst's and actor's outputs.
 """
 

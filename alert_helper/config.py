@@ -10,14 +10,17 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_DIR / ".env")
 
 # --- Models -----------------------------------------------------------------
-# The judge uses a different model so it does not share the agents' blind spots.
+# Ideally the judge uses a different model, so it does not share the agents' blind spots.
+# To change it without touching code, set JUDGE_MODEL in Vercel (or .env), for example to
+# gpt-6.1-terra. The OpenAI key must be allowed to use that model.
 AGENT_MODEL = "gpt-6-luna"
-JUDGE_MODEL = "gpt-5.4-mini"
+JUDGE_MODEL = os.getenv("JUDGE_MODEL", "").strip() or AGENT_MODEL
 
 # US dollars per 1 million tokens, used only to estimate cost.
 # From a web search in December 2026. Check against OpenAI's pricing page before quoting costs.
 PRICES = {
     "gpt-6-luna": {"input": 0.10, "output": 0.50},
+    "gpt-6.1-terra": {"input": 1.00, "output": 5.00},
     "gpt-5.4-mini": {"input": 0.75, "output": 4.50},
 }
 

@@ -16,7 +16,7 @@ All alerts, people, companies and addresses in this project are made up. All act
    production data to a human, whatever the AI says.
 3. **Analyst** rates the alert using the company policy (`data/policy.txt`).
 4. **Actor** plans the action and writes a suggested fix. Fixes are never applied.
-5. **Judge** uses a different AI model and sees only the original alert, the policy, and what the
+5. **Judge** is separate from the agents and sees only the original alert, the policy, and what the
    Analyst and the Actor said. It works out its own answer, makes four checks, and gives a confidence
    score. A failed decision goes back to the Analyst once. If it fails again, a human decides.
    The judge can never remove a human review.
@@ -63,6 +63,8 @@ The latest measurements are in [results.md](results.md).
 
 - The data is synthetic, and the labels were drafted together with the policy. Real alerts are messier.
 - The judge is an AI and makes mistakes. See results.md for how often it agrees with the labels.
+  By default it uses the same AI model as the agents, so it may share their blind spots.
+  Set `JUDGE_MODEL` to use another model.
 - The safety check looks for known phrases. A cleverly worded trick could get past it.
 - The policy trusts ticket numbers written in an alert. A real system should look them up.
 - The Analyst's memory is shared by everyone who uses the site, though it keeps only judge-approved
